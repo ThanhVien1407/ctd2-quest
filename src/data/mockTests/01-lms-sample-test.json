@@ -1,0 +1,728 @@
+{
+  "id": "lms-sample-test-01",
+  "order": 1,
+  "code": "LMS-01",
+  "title": "Sample test_CTD2 [UEH LMS Chính Thức]",
+  "subtitle": "Trích xuất nguyên bản 100% từ 29 ảnh chụp đề thi mẫu trên UEH LMS (L_V_R 70đ + Writing AI in Education 30đ)",
+  "badge": "Đề mẫu LMS chính thức",
+  "sourceTag": "UEH LMS • CTD2.K51_HKC2026",
+  "durationMinutes": {
+    "objectiveLvr": 40,
+    "writing": 20,
+    "fullExam": 60
+  },
+  "marks": {
+    "listening": 20,
+    "vocabulary": 30,
+    "reading": 20,
+    "objectiveTotal": 70,
+    "writing": 30,
+    "total": 100
+  },
+  "parts": {
+    "listening": {
+      "title": "Part 1: Listening Comprehension",
+      "points": 20,
+      "sections": [
+        {
+          "id": "lms01-listen-p1",
+          "title": "Listening - Part 1",
+          "topic": "Why sustainable urban development is so important",
+          "sourceLabel": "UEH LMS Sample Test (Source: https://t.ly/zd9ik)",
+          "instruction": "Listen to a short talk and choose the best answer to each question.",
+          "durationLabel": "03:12",
+          "ttsScript": "Welcome to today's talk on why sustainable urban development is so important. As cities around the world expand rapidly, sustainable urban management must integrate three core dimensions: the social dimension, the economic dimension, and the environmental dimension. First, sustainable urban development brings clear benefits to citizens and local economies. By investing in green infrastructure, which refers not only to parks and green spaces in urban areas, but also to buildings constructed from recycled materials and clean public transportation systems, cities can significantly improve air quality, create new green jobs, and even reduce the long-term cost of living for residents. Notice that sustainable urban planning aims to ease mobility rather than cause increased traffic congestion. Second, how can sustainable practices help cities reduce their impact on global warming? By introducing clean-energy practices that reduce reliance on fossil fuels, minimizing urban waste, and expanding low-emission transit networks, cities can sharply cut carbon emissions. Third, from an economic perspective, businesses also gain substantial advantages. Adopting energy efficiency measures in commercial buildings can lead to lower operating costs for businesses while attracting innovative enterprises and talent to the city. Finally, sustainable urban development promotes social inclusion. By providing improved, affordable public transportation for all citizens, alongside equitable access to green spaces, healthcare, education, and employment opportunities, cities can ensure that growth benefits every resident fairly.",
+          "transcriptEn": "As cities around the world expand rapidly, sustainable urban management integrates the social, economic, and environmental dimensions. By investing in green infrastructure—including buildings constructed from recycled materials, parks and green spaces in urban areas, and public transportation systems—cities improve air quality, create jobs, and reduce the cost of living for citizens (whereas increased traffic congestion is a problem to solve, not a benefit). Furthermore, cities can reduce their impact on global warming by introducing practices that reduce reliance on fossil fuels. For businesses, energy efficiency can lead to lower operating costs and attract new enterprises. Finally, sustainable urban development promotes social inclusion by providing improved public transportation for all citizens and fair access to public amenities.",
+          "transcriptVi": "Khi các đô thị trên toàn cầu mở rộng nhanh chóng, quản lý đô thị bền vững kết hợp ba trụ cột: xã hội, kinh tế và môi trường. Thông qua đầu tư vào hạ tầng xanh (green infrastructure) — bao gồm tòa nhà làm từ vật liệu tái chế, công viên & không gian xanh đô thị, cùng hệ thống giao thông công cộng — thành phố cải thiện chất lượng không khí, tạo việc làm và giảm chi phí sinh hoạt cho người dân (tắc nghẽn giao thông gia tăng không phải là lợi ích). Ngoài ra, thành phố giảm tác động lên nóng lên toàn cầu bằng cách áp dụng các thực hành giảm sự phụ thuộc vào nhiên liệu hóa thạch. Đối với doanh nghiệp, hiệu quả năng lượng giúp giảm chi phí vận hành. Cuối cùng, phát triển đô thị bền vững thúc đẩy hòa nhập xã hội nhờ cung cấp giao thông công cộng tốt hơn cho mọi người dân.",
+          "questions": [
+            {
+              "id": "lms01-q1",
+              "lmsNumber": 1,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "Which of the following is NOT mentioned as a benefit of sustainable urban development?",
+              "options": [
+                "Reduced cost of living for citizens",
+                "Increased traffic congestion",
+                "Creation of jobs",
+                "Improved air quality"
+              ],
+              "correctIndex": 1,
+              "explanationVi": "Giảm chi phí sinh hoạt, tạo việc làm và cải thiện chất lượng không khí đều là lợi ích của phát triển đô thị bền vững; 'Increased traffic congestion' (tăng ùn tắc giao thông) là tác động tiêu cực, KHÔNG phải lợi ích."
+            },
+            {
+              "id": "lms01-q2",
+              "lmsNumber": 2,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "What does the phrase \"green infrastructure\" refer to?",
+              "options": [
+                "Buildings constructed from recycled materials",
+                "Public transportation systems",
+                "Parks and green spaces in urban areas",
+                "All are correct."
+              ],
+              "correctIndex": 3,
+              "explanationVi": "Khái niệm 'green infrastructure' trong bài bao hàm cả công trình từ vật liệu tái chế, hệ thống giao thông công cộng xanh và công viên/không gian xanh đô thị ('All are correct.')."
+            },
+            {
+              "id": "lms01-q3",
+              "lmsNumber": 3,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "How can sustainable practices help cities reduce their impact on global warming?",
+              "options": [
+                "By decreasing public transportation options",
+                "By introducing practices that reduce reliance on fossil fuels",
+                "By increasing the amount of waste produced",
+                "By creating a reliance on non-renewable energy sources"
+              ],
+              "correctIndex": 1,
+              "explanationVi": "Các giải pháp bền vững giúp giảm tác động lên biến đổi khí hậu bằng cách giảm sự phụ thuộc vào nhiên liệu hóa thạch ('reduce reliance on fossil fuels')."
+            },
+            {
+              "id": "lms01-q4",
+              "lmsNumber": 4,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "Which best reflects the economic benefits of sustainable urban development for businesses?",
+              "options": [
+                "Sustainable development reduces job opportunities in cities.",
+                "Energy efficiency can lead to lower operating costs for businesses.",
+                "Sustainable practices create a financial burden for businesses.",
+                "Sustainable initiatives do not attract new enterprises to cities."
+              ],
+              "correctIndex": 1,
+              "explanationVi": "Lợi ích kinh tế trực tiếp cho doanh nghiệp là tối ưu hiệu quả năng lượng giúp giảm chi phí vận hành ('Energy efficiency can lead to lower operating costs for businesses')."
+            },
+            {
+              "id": "lms01-q5",
+              "lmsNumber": 5,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "How can sustainable urban development promote social inclusion in cities?",
+              "options": [
+                "By increasing the cost of essential services.",
+                "By providing improved public transportation for all citizens.",
+                "By limiting access to green spaces for lower-income residents.",
+                "By creating fewer opportunities for education and employment."
+              ],
+              "correctIndex": 1,
+              "explanationVi": "Phát triển đô thị bền vững thúc đẩy hòa nhập xã hội (social inclusion) thông qua việc nâng cấp giao thông công cộng phục vụ mọi tầng lớp người dân."
+            }
+          ]
+        },
+        {
+          "id": "lms01-listen-p2",
+          "title": "Listening - Part 2",
+          "topic": "Urban development – a sustainable future",
+          "sourceLabel": "UEH LMS Sample Test (Source: https://t.ly/VJ9kf)",
+          "instruction": "Note-taking: Listen to and complete the note. Write ONE WORD ONLY in each blank.",
+          "durationLabel": "01:35",
+          "ttsScript": "Urban development: a sustainable future. Urbanization is a global phenomenon with positive and negative influences on modern society. Because cities are growing at an unprecedented pace, sustainable urban development is essential for addressing urban challenges and providing for economic growth and the environment. At its core, sustainable urban development ensures cities meet current needs without compromising future generations. Prioritizing economic, environmental, and social sustainability is a key aspect of sustainable urban development. Ultimately, the goal is to create resilient cities that support economic, social, and ecological resilience. To achieve this, sustainable development aims to balance quality of life with economic and environmental requirements. Practical strategies for improving transportation, housing, public safety, and health are all integral parts of sustainable development. Finally, holistic approaches to urban planning consider the needs of local communities and the natural environment together.",
+          "transcriptEn": "Urbanization is a global phenomenon with (1) positive and (2) negative influences. Sustainable urban development is (3) essential for addressing challenges and providing for growth and the environment. Sustainable urban development ensures cities meet (4) current needs without compromising future generations. Prioritizing economic, (5) environmental, and social sustainability is a key aspect of sustainable urban development. The goal is to create (6) resilient cities that support economic, social, and ecological resilience. Sustainable development aims to (7) balance quality of life with economic and environmental requirements. Strategies for improving transportation, (8) housing, public safety, and health are part of sustainable development. (9) Holistic approaches to urban planning consider the needs of local (10) communities and the natural environment.",
+          "transcriptVi": "Đô thị hóa là một hiện tượng toàn cầu mang lại cả ảnh hưởng (1) tích cực (positive) và (2) tiêu cực (negative). Phát triển đô thị bền vững là (3) thiết yếu (essential) để giải quyết thách thức, đảm bảo tăng trưởng và bảo vệ môi trường. Phát triển đô thị bền vững đảm bảo thành phố đáp ứng nhu cầu (4) hiện tại (current) mà không làm tổn hại các thế hệ tương lai. Ưu tiên tính bền vững về kinh tế, (5) môi trường (environmental) và xã hội là khía cạnh then chốt. Mục tiêu là kiến tạo các thành phố (6) có khả năng chống chịu/thích ứng (resilient). Phát triển bền vững hướng tới (7) cân bằng (balance) chất lượng cuộc sống với yêu cầu kinh tế và môi trường. Các chiến lược cải thiện giao thông, (8) nhà ở (housing), an toàn công cộng và y tế là một phần của phát triển bền vững. Các cách tiếp cận (9) toàn diện (Holistic) trong quy hoạch đô thị xem xét nhu cầu của (10) cộng đồng (communities) địa phương và môi trường tự nhiên.",
+          "questions": [
+            {
+              "id": "lms01-q6",
+              "lmsNumber": 6,
+              "type": "cloze",
+              "points": 10,
+              "unit": 4,
+              "category": "Listening - Part 2 (Note-taking)",
+              "title": "Urban development – a sustainable future",
+              "instruction": "Note-taking: Listen to and complete the note (10 marks — 1.0 mark per blank).",
+              "wordLimit": 1,
+              "wordLimitLabel": "ONE WORD ONLY",
+              "bullets": [
+                "Urbanization is a global phenomenon with {{b1}} and {{b2}} influences.",
+                "Sustainable urban development is {{b3}} for addressing challenges and providing for growth and the environment.",
+                "Sustainable urban development ensures cities meet {{b4}} needs without compromising future generations.",
+                "Prioritizing economic, {{b5}}, and social sustainability is a key aspect of sustainable urban development.",
+                "The goal is to create {{b6}} cities that support economic, social, and ecological resilience.",
+                "Sustainable development aims to {{b7}} quality of life with economic and environmental requirements.",
+                "Strategies for improving transportation, {{b8}}, public safety, and health are part of sustainable development.",
+                "{{b9}} approaches to urban planning consider the needs of local {{b10}} and the natural environment."
+              ],
+              "blanks": [
+                {
+                  "blankId": "b1",
+                  "numberLabel": "(1)",
+                  "points": 1,
+                  "acceptedAnswers": ["positive"],
+                  "explanationVi": "Cặp tính từ đối lập 'positive and negative influences' (ảnh hưởng tích cực và tiêu cực)."
+                },
+                {
+                  "blankId": "b2",
+                  "numberLabel": "(2)",
+                  "points": 1,
+                  "acceptedAnswers": ["negative"],
+                  "explanationVi": "Đi cùng 'positive and negative influences' (ảnh hưởng tích cực và tiêu cực)."
+                },
+                {
+                  "blankId": "b3",
+                  "numberLabel": "(3)",
+                  "points": 1,
+                  "acceptedAnswers": ["essential"],
+                  "explanationVi": "'is essential for addressing challenges' — đóng vai trò thiết yếu để giải quyết các thách thức."
+                },
+                {
+                  "blankId": "b4",
+                  "numberLabel": "(4)",
+                  "points": 1,
+                  "acceptedAnswers": ["current"],
+                  "explanationVi": "Định nghĩa kinh điển của phát triển bền vững: 'meet current needs without compromising future generations' (đáp ứng nhu cầu hiện tại)."
+                },
+                {
+                  "blankId": "b5",
+                  "numberLabel": "(5)",
+                  "points": 1,
+                  "acceptedAnswers": ["environmental"],
+                  "explanationVi": "Ba trụ cột bền vững: 'economic, environmental, and social sustainability'."
+                },
+                {
+                  "blankId": "b6",
+                  "numberLabel": "(6)",
+                  "points": 1,
+                  "acceptedAnswers": ["resilient"],
+                  "explanationVi": "'create resilient cities' — xây dựng các thành phố có sức chống chịu và thích ứng cao."
+                },
+                {
+                  "blankId": "b7",
+                  "numberLabel": "(7)",
+                  "points": 1,
+                  "acceptedAnswers": ["balance"],
+                  "explanationVi": "'aims to balance quality of life with...' — cân bằng chất lượng sống với yêu cầu kinh tế và môi trường."
+                },
+                {
+                  "blankId": "b8",
+                  "numberLabel": "(8)",
+                  "points": 1,
+                  "acceptedAnswers": ["housing"],
+                  "explanationVi": "'improving transportation, housing, public safety, and health' — cải thiện giao thông, nhà ở, an toàn công cộng và y tế."
+                },
+                {
+                  "blankId": "b9",
+                  "numberLabel": "(9)",
+                  "points": 1,
+                  "acceptedAnswers": ["holistic"],
+                  "explanationVi": "'Holistic approaches to urban planning' — cách tiếp cận tổng thể/toàn diện trong quy hoạch đô thị."
+                },
+                {
+                  "blankId": "b10",
+                  "numberLabel": "(10)",
+                  "points": 1,
+                  "acceptedAnswers": ["communities"],
+                  "explanationVi": "'the needs of local communities' — nhu cầu của các cộng đồng địa phương."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "vocabulary": {
+      "title": "Part 2: Vocabulary & Useful Language",
+      "points": 30,
+      "instruction": "Choose the best option to complete each sentence or select the most appropriate hedged statement (20 questions × 1.5 marks = 30 marks).",
+      "questions": [
+        {
+          "id": "lms01-q7",
+          "lmsNumber": 7,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Vocabulary",
+          "prompt": "After launching the new app, the company experienced ............. growth in its user base, with the number of users doubling every few weeks.",
+          "options": ["declining", "marginal", "linear", "exponential"],
+          "correctIndex": 3,
+          "explanationVi": "'exponential growth' (tăng trưởng theo cấp số nhân) khớp trực tiếp với ngữ cảnh 'doubling every few weeks' (tăng gấp đôi sau mỗi vài tuần)."
+        },
+        {
+          "id": "lms01-q8",
+          "lmsNumber": 8,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary",
+          "prompt": "The architect added elaborate ............. to the building's facade to enhance its visual appeal.",
+          "options": ["durability", "illustration", "ornamentation", "functionality"],
+          "correctIndex": 2,
+          "explanationVi": "'elaborate ornamentation' (chi tiết trang trí công phu/tỉ mỉ) trên mặt tiền tòa nhà (facade) giúp tăng sức hút thị giác."
+        },
+        {
+          "id": "lms01-q9",
+          "lmsNumber": 9,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Hedging • Indicating Possibility",
+          "originalSentence": "Robots will take over all our jobs in the future.",
+          "prompt": "Indicating Possibility — Hedged options: (Choose the best one.)",
+          "options": [
+            "It's guaranteed that robots will be doing all the work in the future.",
+            "In some cases, robots could potentially replace human workers.",
+            "There's a possibility that automation might significantly impact the job market."
+          ],
+          "correctIndex": 2,
+          "explanationVi": "Cấu trúc rào đón chuẩn học thuật chỉ khả năng (Indicating Possibility) vừa tránh khẳng định tuyệt đối ('all our jobs') vừa diễn đạt khách quan: 'There's a possibility that automation might significantly impact the job market.'"
+        },
+        {
+          "id": "lms01-q10",
+          "lmsNumber": 10,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Vocabulary",
+          "prompt": "Social media has become a powerful tool for ............. to spread awareness about various social issues.",
+          "options": ["activists", "investors", "merchants", "economists"],
+          "correctIndex": 0,
+          "explanationVi": "'activists' (các nhà hoạt động xã hội) sử dụng mạng xã hội để lan tỏa nhận thức về các vấn đề xã hội ('spread awareness about various social issues')."
+        },
+        {
+          "id": "lms01-q11",
+          "lmsNumber": 11,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 3,
+          "category": "Hedging • Expressing Uncertainty",
+          "originalSentence": "Social media is destroying society.",
+          "prompt": "Expressing Uncertainty — Hedged options: (Choose the best one.)",
+          "options": [
+            "It could be argued that social media plays a role in societal decline.",
+            "There's some evidence to suggest that excessive social media use might be detrimental.",
+            "There's a chance that social media is having a negative impact on society."
+          ],
+          "correctIndex": 1,
+          "explanationVi": "Để thể hiện sự thận trọng học thuật dựa trên bằng chứng (Expressing Uncertainty), câu chuẩn nhất trên LMS là: 'There's some evidence to suggest that excessive social media use might be detrimental.'"
+        },
+        {
+          "id": "lms01-q12",
+          "lmsNumber": 12,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary",
+          "prompt": "During the workshop, participants were encouraged to ............. the proposed business strategies to identify potential weaknesses.",
+          "options": ["critique", "disregard", "implement", "recreate"],
+          "correctIndex": 0,
+          "explanationVi": "'critique' (phê bình/đánh giá phân tích) các chiến lược được đề xuất nhằm tìm ra điểm yếu tiềm ẩn ('identify potential weaknesses')."
+        },
+        {
+          "id": "lms01-q13",
+          "lmsNumber": 13,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary",
+          "prompt": "In modern software development, ............. allows applications to run consistently across different environments.",
+          "options": ["compilation", "containerization", "encryption", "data replication"],
+          "correctIndex": 1,
+          "explanationVi": "'containerization' (ảo hóa container như Docker) giúp đóng gói ứng dụng để chạy đồng nhất trên nhiều môi trường khác nhau."
+        },
+        {
+          "id": "lms01-q14",
+          "lmsNumber": 14,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 2,
+          "category": "Vocabulary",
+          "prompt": "Which principle should be prioritized when designing an educational app for students with diverse learning needs?",
+          "options": ["Accessibility", "Aesthetics", "Entertainment", "Localization"],
+          "correctIndex": 0,
+          "explanationVi": "'Accessibility' (khả năng tiếp cận) là nguyên lý UX/HCI cốt lõi khi thiết kế ứng dụng cho người học có nhu cầu đa dạng ('diverse learning needs')."
+        },
+        {
+          "id": "lms01-q15",
+          "lmsNumber": 15,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary",
+          "prompt": "In a/an ............. design approach, the team revisits and revises the project multiple times before reaching the final version.",
+          "options": ["random", "instantaneous", "unchanging", "iterative"],
+          "correctIndex": 3,
+          "explanationVi": "'iterative design approach' (phương pháp thiết kế lặp) là quy trình rà soát và chỉnh sửa nhiều vòng trước khi ra bản cuối cùng."
+        },
+        {
+          "id": "lms01-q16",
+          "lmsNumber": 16,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 3,
+          "category": "Vocabulary",
+          "prompt": "What is the best method for a company to predict future sales trends based on past performance data?",
+          "options": ["Analytics", "Creativity", "Spreadsheets", "Intuition"],
+          "correctIndex": 0,
+          "explanationVi": "'Analytics' (phân tích dữ liệu) là phương pháp dự báo xu hướng doanh số tương lai dựa trên dữ liệu hiệu suất trong quá khứ."
+        },
+        {
+          "id": "lms01-q17",
+          "lmsNumber": 17,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary",
+          "prompt": "The ............. created art that served both aesthetic and social purposes.",
+          "options": ["impressionist", "constructivist", "realist", "symbolist"],
+          "correctIndex": 1,
+          "explanationVi": "'constructivist' (nghệ sĩ theo trường phái Kiến tạo – Constructivism) hướng nghệ thuật phục vụ cả mục đích thẩm mỹ lẫn mục đích thực tiễn xã hội."
+        },
+        {
+          "id": "lms01-q18",
+          "lmsNumber": 18,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary",
+          "prompt": "The rapid growth of cities due to ............. has led to increased demand for housing and infrastructure.",
+          "options": ["digitalization", "industrialization", "conservation", "urbanization"],
+          "correctIndex": 3,
+          "explanationVi": "'urbanization' (đô thị hóa) dẫn tới sự mở rộng nhanh chóng của các thành phố và nhu cầu lớn về nhà ở, hạ tầng."
+        },
+        {
+          "id": "lms01-q19",
+          "lmsNumber": 19,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary",
+          "prompt": "The success of the project depended not just on planning but on the precise ......... .",
+          "options": ["observation", "execution", "preparation", "brainstorming"],
+          "correctIndex": 1,
+          "explanationVi": "Cặp khái niệm kinh điển trong Quản lý dự án (Project Management): 'planning' (lập kế hoạch) và 'precise execution' (triển khai/thực thi chuẩn xác)."
+        },
+        {
+          "id": "lms01-q20",
+          "lmsNumber": 20,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Hedging • Balancing Perspectives",
+          "originalSentence": "Technology is making our lives easier.",
+          "prompt": "Balancing Perspectives — Hedged options: (Choose the best one.)",
+          "options": [
+            "Technology is inherently complex, and its impact on people's lives is difficult to assess.",
+            "There's no doubt that technology has revolutionized many aspects of life, offering greater convenience.",
+            "While technology offers undeniable benefits, it's important to consider its potential drawbacks as well."
+          ],
+          "correctIndex": 2,
+          "explanationVi": "Để cân bằng hai chiều quan điểm (Balancing Perspectives), cấu trúc nhượng bộ 'While technology offers undeniable benefits, it's important to consider its potential drawbacks as well' là chuẩn xác nhất."
+        },
+        {
+          "id": "lms01-q21",
+          "lmsNumber": 21,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary",
+          "prompt": "The painting features a/an ............. composition, with elements unevenly distributed across the canvas.",
+          "options": ["regular", "conventional", "even", "asymmetrical"],
+          "correctIndex": 3,
+          "explanationVi": "'asymmetrical composition' (bố cục bất đối xứng) tương ứng với cụm 'elements unevenly distributed' (các yếu tố phân bổ không đồng đều)."
+        },
+        {
+          "id": "lms01-q22",
+          "lmsNumber": 22,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary",
+          "prompt": "In computer science, ............. are essential for solving problems and processing data efficiently.",
+          "options": ["algorithms", "servers", "sensors", "interfaces"],
+          "correctIndex": 0,
+          "explanationVi": "'algorithms' (các thuật toán) là nền tảng của khoa học máy tính để giải quyết bài toán và xử lý dữ liệu hiệu quả."
+        },
+        {
+          "id": "lms01-q23",
+          "lmsNumber": 23,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 2,
+          "category": "Vocabulary",
+          "prompt": "Our goal is to provide a .............. customer experience, where users can easily navigate through all services without any disruptions.",
+          "options": ["fragmented", "manual", "disconnected", "seamless"],
+          "correctIndex": 3,
+          "explanationVi": "'seamless customer experience' (trải nghiệm khách hàng liền mạch, không bị gián đoạn — 'without any disruptions')."
+        },
+        {
+          "id": "lms01-q24",
+          "lmsNumber": 24,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Vocabulary",
+          "prompt": "What technology adds digital objects to a live camera view on a smartphone?",
+          "options": ["Digital editing", "Virtual reality", "Instant replay", "Augmented reality"],
+          "correctIndex": 3,
+          "explanationVi": "'Augmented reality' (Thực tế tăng cường – AR) chồng ghép các vật thể kỹ thuật số lên hình ảnh camera trực tiếp ngoài đời thực."
+        },
+        {
+          "id": "lms01-q25",
+          "lmsNumber": 25,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary",
+          "prompt": "Maximizing the efficiency of a network to handle more data traffic with fewer resources is an example of .............. .",
+          "options": ["upgrading", "automation", "encryption", "optimization"],
+          "correctIndex": 3,
+          "explanationVi": "'optimization' (tối ưu hóa) là việc cực đại hóa hiệu suất mạng để xử lý nhiều lưu lượng hơn với ít tài nguyên hơn."
+        },
+        {
+          "id": "lms01-q26",
+          "lmsNumber": 26,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary",
+          "prompt": "The partnership between the two organizations was driven by the potential for ............., combining their resources and expertise.",
+          "options": ["synergy", "divergence", "segmentation", "independence"],
+          "correctIndex": 0,
+          "explanationVi": "'synergy' (sức mạnh cộng hưởng/hiệp lực) khi hai tổ chức kết hợp nguồn lực và chuyên môn để tạo giá trị vượt trội."
+        }
+      ]
+    },
+    "reading": {
+      "title": "Part 3: Reading Comprehension",
+      "points": 20,
+      "passage": {
+        "title": "PAST, PRESENT, AND FUTURE OF EMERGING MEDIA",
+        "source": "Retrieved from https://osou.ac.in/eresources/DJMC-05-Block-01-EmergingMedia.pdf",
+        "instruction": "Read the passage carefully and answer Questions 27–35.",
+        "paragraphs": [
+          {
+            "id": "p1",
+            "label": "Paragraph 1",
+            "text": "Mainstream media, especially print, has a long history. The printed word has around 600 years of history. With Johannes Gutenberg's printing press, we saw the printing matter on paper. Printing was started in Goa, India, in 1556. It was James Augustus Hicky who started the first English newspaper, “Bengal Gazette,” in 1780. Radio broadcasting in India was started along with several other countries of the world during the 1920s. Television came in 1959. Then, the internet came to India. Internet was made available in India in the mid-1990s. You will be able to read details on the history of the internet in the next block. Emerging media operate on the foundation of traditional media that is already in use along with the Internet platform. It provides more interactivity, and Emerging digital media platforms offer users unprecedented flexibility in how they access, interact with, and customize content to suit their preferences in mainstream media. Though we have been acquainted with websites and have been using them for the last couple of years, today's websites are totally different. They have more features than their earlier versions. The users are feeling more comfortable accessing content. They can interact with the content. The interactive websites ask the users to participate in the content generation process. A user-friendly environment with lots of interactive features helps them to operate easily."
+          },
+          {
+            "id": "p2",
+            "label": "Paragraph 2",
+            "text": "Earlier social media networks are filled with static content. Now, the focus is on real-time content. Visitors want instant updates. Media audiences no longer depend on the breaking news of television channels. Rather they see their Twitter or Facebook page to get updates or live coverage of any event. This is an important reason behind the growth of social networking sites as well as the huge user base. We are also seeing a convergence of media as another important trend. The various types of emerging media have converged with one another. Virtual reality, social media platforms, podcasts, digital modeling, etc, are converging with each other to provide new user experiences. YouTube collaborated with spatial audio to provide a better sound experience to its visitors in 2016. While accessing content from these platforms, users are getting never-before-seen experiences in real-time."
+          },
+          {
+            "id": "p3",
+            "label": "Paragraph 3",
+            "text": "The evolution of digital media has significantly affected the entire media industry. They have changed the way we interact, connect and express. Emerging media will not be going to affect traditional media outlets; rather, it will create more opportunities for both the media owners and the viewers. Users now have multiple options for experiencing new things. In order to cater to the diverse demands, media outlets are either adopting these technologies or integrating them into their existing systems. Most of the media houses are now adopting a consumer-centric approach. On digital media platforms, we see more visuals and less text. The future of the media industry is evolving toward the convergence of digital technologies with various media forms."
+          }
+        ]
+      },
+      "questions": [
+        {
+          "id": "lms01-q27",
+          "lmsNumber": 27,
+          "type": "mcq",
+          "points": 2,
+          "unit": 5,
+          "category": "Reading MCQ",
+          "instruction": "Choose the best option for each question.",
+          "prompt": "According to the passage, which of the following statements about media history in India is true?",
+          "options": [
+            "Johannes Gutenberg introduced the first English newspaper in India.",
+            "Radio broadcasting in India commenced in the 1920s along with other countries.",
+            "Television broadcasting began in 1780 with the Bengal Gazette.",
+            "Internet availability in India started in the early 1920s."
+          ],
+          "correctIndex": 1,
+          "evidenceQuote": "Radio broadcasting in India was started along with several other countries of the world during the 1920s.",
+          "explanationVi": "Đoạn 1 nêu rõ: phát thanh vô tuyến ở Ấn Độ bắt đầu vào thập niên 1920 cùng với nhiều quốc gia khác. (James Augustus Hicky mới là người mở tờ báo tiếng Anh đầu tiên Bengal Gazette năm 1780; TV năm 1959; Internet giữa thập niên 1990)."
+        },
+        {
+          "id": "lms01-q28",
+          "lmsNumber": 28,
+          "type": "mcq",
+          "points": 2,
+          "unit": 5,
+          "category": "Reading MCQ",
+          "prompt": "According to the first paragraph, which of the following is NOT a benefit of the Internet platform?",
+          "options": [
+            "Enhanced interactivity and flexibility compared to traditional media",
+            "Increased user comfort and interaction with content",
+            "Limited accessibility for users in underdeveloped regions",
+            "Ability to access content from various websites and sources"
+          ],
+          "correctIndex": 2,
+          "evidenceQuote": "It provides more interactivity, and Emerging digital media platforms offer users unprecedented flexibility... The users are feeling more comfortable accessing content.",
+          "explanationVi": "'Limited accessibility for users in underdeveloped regions' (hạn chế khả năng tiếp cận ở vùng kém phát triển) không hề được nêu là lợi ích trong Đoạn 1."
+        },
+        {
+          "id": "lms01-q29",
+          "lmsNumber": 29,
+          "type": "mcq",
+          "points": 2,
+          "unit": 5,
+          "category": "Reading MCQ",
+          "prompt": "What is identified as an important reason behind the growth of social networking sites, according to paragraph 2?",
+          "options": [
+            "Dependence on breaking news from television channels",
+            "Introduction of virtual reality technologies",
+            "Convergence of media platforms",
+            "Demand for real-time updates and live coverage"
+          ],
+          "correctIndex": 3,
+          "evidenceQuote": "Visitors want instant updates... Rather they see their Twitter or Facebook page to get updates or live coverage of any event. This is an important reason behind the growth of social networking sites...",
+          "explanationVi": "Đoạn 2 chỉ rõ nhu cầu cập nhật tức thời và theo dõi trực tiếp sự kiện ('Demand for real-time updates and live coverage') là lý do quan trọng thúc đẩy mạng xã hội phát triển mạnh."
+        },
+        {
+          "id": "lms01-q30",
+          "lmsNumber": 30,
+          "type": "mcq",
+          "points": 2,
+          "unit": 5,
+          "category": "Reading MCQ",
+          "prompt": "What is a notable trend in the convergence of emerging media?",
+          "options": [
+            "Integration of traditional media with emerging digital platforms",
+            "Introduction of virtual reality technologies",
+            "Focus on static content on social media networks",
+            "Collaboration of YouTube with spatial audio for better sound experience"
+          ],
+          "correctIndex": 3,
+          "evidenceQuote": "The various types of emerging media have converged with one another... YouTube collaborated with spatial audio to provide a better sound experience to its visitors in 2016.",
+          "explanationVi": "Theo đáp án chính thức trên UEH LMS, minh chứng nổi bật cho xu hướng hội tụ các phương tiện truyền thông mới nổi ở Đoạn 2 là sự kết hợp giữa YouTube với công nghệ âm thanh không gian (spatial audio)."
+        },
+        {
+          "id": "lms01-q31",
+          "lmsNumber": 31,
+          "type": "tfng",
+          "points": 2,
+          "unit": 5,
+          "category": "True / False / Not Given",
+          "instruction": "Decide whether the following statements are True, False, or Not Given.",
+          "prompt": "Emerging media will mainly benefit media owners.",
+          "options": ["False", "True", "Not Given"],
+          "correctIndex": 0,
+          "evidenceQuote": "...rather, it will create more opportunities for both the media owners and the viewers.",
+          "explanationVi": "FALSE — Đoạn 3 khẳng định truyền thông mới nổi tạo thêm cơ hội cho CẢ chủ sở hữu truyền thông lẫn khán giả ('both the media owners and the viewers'), không phải chủ yếu chỉ có lợi cho media owners."
+        },
+        {
+          "id": "lms01-q32",
+          "lmsNumber": 32,
+          "type": "tfng",
+          "points": 2,
+          "unit": 5,
+          "category": "True / False / Not Given",
+          "prompt": "Traditional media outlets are expected to completely disappear with the rise of digital media.",
+          "options": ["Not Given", "False", "True"],
+          "correctIndex": 0,
+          "evidenceQuote": "Emerging media will not be going to affect traditional media outlets; rather, it will create more opportunities... media outlets are either adopting these technologies or integrating them into their existing systems.",
+          "explanationVi": "NOT GIVEN — Theo đáp án chính thức của đề mẫu UEH LMS: bài đọc chỉ đề cập truyền thông mới nổi không gây hại mà mở ra cơ hội để các cơ quan truyền thông tích hợp công nghệ mới, chứ không đưa ra dự báo hay nhận định nào về việc liệu truyền thông truyền thống có 'biến mất hoàn toàn' trong tương lai dài hạn hay không."
+        },
+        {
+          "id": "lms01-q33",
+          "lmsNumber": 33,
+          "type": "tfng",
+          "points": 2,
+          "unit": 5,
+          "category": "True / False / Not Given",
+          "prompt": "Digital media platforms are characterized by a shift towards more visual and less wordy content.",
+          "options": ["False", "Not Given", "True"],
+          "correctIndex": 2,
+          "evidenceQuote": "On digital media platforms, we see more visuals and less text.",
+          "explanationVi": "TRUE — Đoạn 3 nêu trực tiếp: 'On digital media platforms, we see more visuals and less text' (nhiều hình ảnh trực quan hơn và ít chữ hơn)."
+        },
+        {
+          "id": "lms01-q34",
+          "lmsNumber": 34,
+          "type": "tfng",
+          "points": 2,
+          "unit": 5,
+          "category": "True / False / Not Given",
+          "prompt": "The future of media industry is going to witness even more radical changes.",
+          "options": ["False", "Not Given", "True"],
+          "correctIndex": 2,
+          "evidenceQuote": "The future of the media industry is evolving toward the convergence of digital technologies with various media forms.",
+          "explanationVi": "TRUE — Câu kết Đoạn 3 khẳng định tương lai ngành truyền thông đang tiếp tục chuyển biến mạnh mẽ theo hướng hội tụ công nghệ số với nhiều loại hình truyền thông."
+        },
+        {
+          "id": "lms01-q35",
+          "lmsNumber": 35,
+          "type": "cloze",
+          "points": 4,
+          "unit": 5,
+          "category": "Reading Summary Completion",
+          "instruction": "Fill in each blank with ONE suitable word from the article (4 marks — 2.0 marks per blank).",
+          "wordLimit": 1,
+          "wordLimitLabel": "ONE WORD ONLY",
+          "bullets": [
+            "Emerging digital media platforms offer users unprecedented {{r1}} in how they access, interact with, and customize content to suit their preferences.",
+            "The {{r2}} of digital media has revolutionized how information is accessed and shared globally."
+          ],
+          "blanks": [
+            {
+              "blankId": "r1",
+              "numberLabel": "(1)",
+              "points": 2,
+              "acceptedAnswers": ["flexibility"],
+              "explanationVi": "Trích nguyên văn Đoạn 1: 'Emerging digital media platforms offer users unprecedented flexibility in how they access, interact with, and customize content...'"
+            },
+            {
+              "blankId": "r2",
+              "numberLabel": "(2)",
+              "points": 2,
+              "acceptedAnswers": ["evolution"],
+              "explanationVi": "Trích nguyên văn câu đầu Đoạn 3: 'The evolution of digital media has significantly affected the entire media industry.'"
+            }
+          ]
+        }
+      ]
+    },
+    "writing": {
+      "id": "lms01-writing",
+      "lmsNumber": 36,
+      "points": 30,
+      "durationMinutes": 20,
+      "title": "WRITING an Argumentative Essay: Integration of AI in Education",
+      "sourceReference": "McFarland, A. (2024, September 1). 10 best AI tools for Education (September 2024). Unite.AI. https://www.unite.ai/10-best-ai-tools-for-education/",
+      "contextIntro": "Sample test_CTD2 [Writing] (30/100 marks) [with suggested answer, not grading]",
+      "topicPrompt": "“The integration of AI into educational systems will improve rather than reduce the quality of student learning.”",
+      "wordRange": {
+        "min": 200,
+        "max": 250
+      },
+      "structureGuide": [
+        {
+          "part": "Introduction",
+          "detail": "Hook, background, and thesis statement."
+        },
+        {
+          "part": "Body 1",
+          "detail": "Present your supporting argument with explanation and example."
+        },
+        {
+          "part": "Body 2",
+          "detail": "Present a counterargument with refutation."
+        },
+        {
+          "part": "Conclusion",
+          "detail": "Restate your thesis, summarize your main points, and give a final thought / recommendation."
+        }
+      ],
+      "requirements": [
+        "Write an argumentative essay of 200–250 words.",
+        "Use topic-related vocabulary & linking words / conjunctions.",
+        "Give at least one example to support your argument."
+      ],
+      "suggestedAnswerTitle": "The Integration of AI in Education: A Step Forward or a Step Back?",
+      "suggestedAnswer": "The integration of AI into educational systems is transforming the way students learn globally. As schools and universities adopt AI, there is growing debate over whether this will enhance or weaken the quality of education. This essay argues that thoughtful AI integration will significantly improve rather than reduce student learning quality.\n\nSupporters argue that AI can significantly improve student learning. AI-powered tools can personalize learning experiences, allowing students to learn at their own pace. For example, adaptive learning platforms can identify areas where a student is struggling and provide individualized exercises to help them improve. Additionally, AI can automate administrative tasks, giving teachers more time to focus on instruction and student support. This shift could lead to a more adaptive and productive learning environment, ultimately raising the quality of learning.\n\nIn contrast, critics worry that relying too heavily on AI might reduce the quality of education. They argue that AI lacks the human interaction that is essential for teaching critical thinking, creativity, and emotional intelligence, and that students could become overly dependent on technology. However, a balanced strategy can mitigate these concerns. If AI is used as a supplement rather than a replacement for human teachers, it can enhance the educational process while preserving the growth of crucial human skills.\n\nIn conclusion, while the integration of AI in education presents certain challenges, it has the potential to substantially improve student learning if implemented responsibly. Balancing AI's capabilities with human mentorship will ensure that education remains both effective and comprehensive.",
+      "suggestedAnswerWordCount": 250,
+      "suggestedAnswerNotesVi": [
+        "Mở bài nêu bối cảnh chuyển đổi AI toàn cầu và khẳng định rõ Thesis Statement ủng hộ việc tích hợp AI có kiểm soát.",
+        "Body 1 triển khai luận điểm chính (cá nhân hóa học tập & giảm tải hành chính cho giảng viên) kèm ví dụ cụ thể (adaptive learning platforms).",
+        "Body 2 nêu phản đề (Counterargument: thiếu tương tác con người & nguy cơ ỷ lại công nghệ) và phản bác sắc bén (Refutation: dùng AI như công cụ bổ trợ 'supplement rather than a replacement').",
+        "Sử dụng hiệu quả Hedging & từ nối học thuật: 'For example', 'Additionally', 'In contrast', 'However', 'In conclusion', 'might reduce', 'could lead to'."
+      ]
+    }
+  }
+}

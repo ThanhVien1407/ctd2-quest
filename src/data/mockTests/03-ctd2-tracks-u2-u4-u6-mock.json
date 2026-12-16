@@ -1,0 +1,749 @@
+{
+  "id": "ctd2-comprehensive-tracks-03",
+  "order": 3,
+  "code": "KTHP-03",
+  "title": "Đề Thi Thử KTHP Số 03 [Audio Tracks U2–U4 & Clean Lines]",
+  "subtitle": "100% câu hỏi mới từ kho LMS Units 1–6: Audio Track 3 & Track 5 thực tế + 20 câu Vocab/Hedging mới + Reading Clean Lines",
+  "badge": "Audio gốc .m4a • Đề mới 100%",
+  "sourceTag": "UEH LMS Bank Units 1–6 + Audio Tracks 3 & 5",
+  "durationMinutes": {
+    "objectiveLvr": 40,
+    "writing": 20,
+    "fullExam": 60
+  },
+  "marks": {
+    "listening": 20,
+    "vocabulary": 30,
+    "reading": 20,
+    "objectiveTotal": 70,
+    "writing": 30,
+    "total": 100
+  },
+  "parts": {
+    "listening": {
+      "title": "Part 1: Listening Comprehension (Audio Tracks U2 & U4)",
+      "points": 20,
+      "sections": [
+        {
+          "id": "kthp03-listen-p1",
+          "title": "Listening - Part 1 (Unit 2 • Track 3)",
+          "topic": "Importance of Human-Computer Interaction (HCI)",
+          "sourceLabel": "Official Audio Track 3 (/audio/track3.m4a • Unit 2 HCI)",
+          "instruction": "Listen to Track 3 on the Importance of HCI and choose the best answer for Questions 1–5 (2.0 marks each).",
+          "audioUrl": "/audio/track3.m4a",
+          "durationLabel": "03:16",
+          "transcriptEn": "HCI is an integral part of everyday life: even people who do not own personal computers interact daily with ATMs, food dispensing machines, and snack vending machines. By applying user-centered design principles, HCI creates intuitive interfaces for users with diverse abilities and levels of expertise, freeing users from worrying about the internal intricacies and complexities of computing systems. In industries, well-designed interfaces help systems become easier and more comfortable for staff to use. In safety-critical environments, systems must remain accessible to any non-expert individual when needed. HCI also supports people with disabilities by relying on user-centered methods to improve usability, and helps untrained communities through interfaces that are easy and obvious to use. Finally, for software companies, product sales heavily depend on system usability.",
+          "transcriptVi": "HCI hiện diện trong đời sống hằng ngày qua máy ATM, máy phát thức ăn và máy bán hàng tự động (vending machines). Nhờ thiết kế lấy người dùng làm trung tâm, HCI tạo ra giao diện trực quan cho người dùng có năng lực và chuyên môn (expertise) khác nhau mà không phải bận tâm tới sự phức tạp (complexities) bên trong hệ thống. Trong công nghiệp, HCI giúp hệ thống dễ dùng và thoải mái hơn cho nhân viên; trong môi trường an toàn trọng yếu, bất kỳ cá nhân không chuyên (non-expert) nào cũng có thể thao tác khi cần. HCI cũng hỗ trợ người khuyết tật và cộng đồng chưa qua đào tạo nhờ giao diện rõ ràng, dễ hiểu, đồng thời quyết định trực tiếp doanh số phần mềm thông qua tính khả dụng (usability).",
+          "questions": [
+            {
+              "id": "kthp03-q1",
+              "lmsNumber": 1,
+              "type": "mcq",
+              "points": 2,
+              "unit": 2,
+              "category": "Listening - Track 3",
+              "prompt": "How does HCI affect people's everyday lives according to the talk?",
+              "options": [
+                "It appears in many common systems people use every day",
+                "It is only experienced by people who own personal computers",
+                "It requires formal training before using public machines",
+                "It has little impact on routine daily activities"
+              ],
+              "correctIndex": 0,
+              "explanationVi": "Ngay cả khi không sở hữu máy tính cá nhân, mọi người vẫn tiếp xúc với HCI hằng ngày qua máy ATM hay máy bán hàng tự động."
+            },
+            {
+              "id": "kthp03-q2",
+              "lmsNumber": 2,
+              "type": "mcq",
+              "points": 2,
+              "unit": 2,
+              "category": "Listening - Track 3",
+              "prompt": "What is the significance of HCI in industries?",
+              "options": [
+                "It replaces all human workers with automated software",
+                "It requires companies to write longer instruction manuals",
+                "It helps systems become easier for staff to use",
+                "It restricts system access to senior IT managers"
+              ],
+              "correctIndex": 2,
+              "explanationVi": "Trong các ngành công nghiệp, thiết kế HCI hiệu quả giúp hệ thống thân thiện, dễ sử dụng và thoải mái hơn cho nhân viên trong công việc hằng ngày."
+            },
+            {
+              "id": "kthp03-q3",
+              "lmsNumber": 3,
+              "type": "mcq",
+              "points": 2,
+              "unit": 2,
+              "category": "Listening - Track 3",
+              "prompt": "How does HCI support people with disabilities?",
+              "options": [
+                "By requiring them to complete specialized coding courses",
+                "By relying on user-centered methods to improve usability",
+                "By separating them from mainstream computing devices",
+                "By focusing solely on voice-only hardware"
+              ],
+              "correctIndex": 1,
+              "explanationVi": "HCI ứng dụng các phương pháp thiết kế lấy người dùng làm trung tâm (user-centered methods) nhằm cải thiện tính khả dụng và khả năng tiếp cận cho người khuyết tật."
+            },
+            {
+              "id": "kthp03-q4",
+              "lmsNumber": 4,
+              "type": "mcq",
+              "points": 2,
+              "unit": 2,
+              "category": "Listening - Track 3",
+              "prompt": "How does HCI help untrained communities?",
+              "options": [
+                "They benefit from interfaces that are easy and obvious to use",
+                "They receive printed user manuals for every software update",
+                "They must attend mandatory technical workshops first",
+                "They are given simplified hardware with fewer functions"
+              ],
+              "correctIndex": 0,
+              "explanationVi": "Cộng đồng chưa qua đào tạo kỹ thuật hưởng lợi từ các giao diện trực quan, rõ ràng và dễ thao tác ngay lập tức ('easy and obvious to use')."
+            },
+            {
+              "id": "kthp03-q5",
+              "lmsNumber": 5,
+              "type": "mcq",
+              "points": 2,
+              "unit": 2,
+              "category": "Listening - Track 3",
+              "prompt": "For software companies, product sales heavily depend on which core quality?",
+              "options": [
+                "Hardware weight",
+                "System usability",
+                "Internal code complexity",
+                "Manual length"
+              ],
+              "correctIndex": 1,
+              "explanationVi": "Theo phần kết bài nghe Track 3: 'For software companies, product sales heavily depend on its usability' (doanh số phụ thuộc lớn vào tính khả dụng)."
+            }
+          ]
+        },
+        {
+          "id": "kthp03-listen-p2",
+          "title": "Listening - Part 2 (Unit 4 • Track 5)",
+          "topic": "Modern and Contemporary Architecture",
+          "sourceLabel": "Official Audio Track 5 (/audio/track5.m4a • Unit 4 Architecture)",
+          "instruction": "Listen to Track 5 and complete the notes with ONE WORD OR NUMBER in each blank (10 marks).",
+          "audioUrl": "/audio/track5.m4a",
+          "durationLabel": "02:09",
+          "transcriptEn": "Modern and contemporary architecture in brief: modern architecture, think of it as a specific historical style, not just 'new.' Modern architecture, think mid-20th century, emphasizes clean lines, functionality, and minimal decoration. It often features rectangular shapes, open floor plans, large windows, and natural materials like wood. Contemporary architecture, this describes what's happening right now in design, constantly changing. Contemporary architecture incorporates a wider range of influences, including both modern elements and curves, unusual features, and a focus on individuality. Sustainability is also a major focus, with an emphasis on using various eco-friendly materials. Key characteristics: modern architecture, look for clean lines, right angles, or rectilinear shapes, minimal decoration, low-profile buildings, open floor plans, and expansive windows. White exteriors and natural materials are also common. Contemporary architecture, expect a mix of styles with both curves and angles. The overall structure might be less rigid, and asymmetry is often used for a unique look. Open floor plans and large windows remain popular. Contemporary buildings use a wider variety of materials and prioritize both nature and sustainability.",
+          "transcriptVi": "Kiến trúc hiện đại (modern architecture) là phong cách lịch sử gắn với giữa thế kỷ 20 (mid-20th century), nhấn mạnh đường nét tinh gọn, công năng, trang trí tối giản và hình khối chữ nhật (rectangular). Kiến trúc đương đại (contemporary architecture) mô tả thiết kế đang diễn ra hiện nay, kết hợp cả yếu tố hiện đại lẫn đường cong (curves) và đề cao tính cá nhân (individuality). Đặc điểm chính của kiến trúc hiện đại gồm góc vuông, hình khối thẳng (rectilinear), cửa sổ trải rộng (expansive) và ngoại thất màu trắng (white exteriors). Trong khi đó, kiến trúc đương đại có cấu trúc bớt cứng nhắc (less rigid), hay dùng sự bất đối xứng (asymmetry) và ưu tiên (prioritize) cả thiên nhiên lẫn tính bền vững.",
+          "questions": [
+            {
+              "id": "kthp03-q6",
+              "lmsNumber": 6,
+              "type": "cloze",
+              "points": 10,
+              "unit": 4,
+              "category": "Listening - Track 5 (Note-taking)",
+              "title": "Modern vs. Contemporary Architecture",
+              "instruction": "Complete the summary notes below. Write ONE WORD OR NUMBER ONLY for each blank (10 × 1.0 mark = 10 marks).",
+              "wordLimit": 1,
+              "wordLimitLabel": "ONE WORD ONLY",
+              "bullets": [
+                "Modern architecture emerged around the mid-{{b1}} century, emphasizing clean lines, functionality, and minimal decoration.",
+                "It often features {{b2}} shapes, open floor plans, large windows, and natural materials like wood.",
+                "Contemporary architecture incorporates wider influences, including both modern elements and {{b3}}, unusual features, and a focus on {{b4}}.",
+                "Key characteristics of modern architecture include clean lines, right angles, or {{b5}} shapes, alongside open floor plans and {{b6}} windows.",
+                "White {{b7}} and natural materials are also common in modern buildings.",
+                "In contemporary architecture, the overall structure might be less {{b8}}, and {{b9}} is often used for a unique look.",
+                "Contemporary buildings use a wider variety of materials and {{b10}} both nature and sustainability."
+              ],
+              "blanks": [
+                {
+                  "blankId": "b1",
+                  "numberLabel": "(1)",
+                  "points": 1,
+                  "acceptedAnswers": ["20th", "twentieth"],
+                  "explanationVi": "'think mid-20th century' — giữa thế kỷ 20."
+                },
+                {
+                  "blankId": "b2",
+                  "numberLabel": "(2)",
+                  "points": 1,
+                  "acceptedAnswers": ["rectangular"],
+                  "explanationVi": "'often features rectangular shapes' — các hình khối chữ nhật."
+                },
+                {
+                  "blankId": "b3",
+                  "numberLabel": "(3)",
+                  "points": 1,
+                  "acceptedAnswers": ["curves"],
+                  "explanationVi": "'both modern elements and curves' — các đường cong."
+                },
+                {
+                  "blankId": "b4",
+                  "numberLabel": "(4)",
+                  "points": 1,
+                  "acceptedAnswers": ["individuality"],
+                  "explanationVi": "'a focus on individuality' — đề cao tính cá nhân/nét riêng biệt."
+                },
+                {
+                  "blankId": "b5",
+                  "numberLabel": "(5)",
+                  "points": 1,
+                  "acceptedAnswers": ["rectilinear"],
+                  "explanationVi": "'right angles, or rectilinear shapes' — các hình khối thẳng."
+                },
+                {
+                  "blankId": "b6",
+                  "numberLabel": "(6)",
+                  "points": 1,
+                  "acceptedAnswers": ["expansive"],
+                  "explanationVi": "'open floor plans, and expansive windows' — những ô cửa sổ rộng lớn/trải rộng."
+                },
+                {
+                  "blankId": "b7",
+                  "numberLabel": "(7)",
+                  "points": 1,
+                  "acceptedAnswers": ["exteriors"],
+                  "explanationVi": "'White exteriors and natural materials' — ngoại thất màu trắng."
+                },
+                {
+                  "blankId": "b8",
+                  "numberLabel": "(8)",
+                  "points": 1,
+                  "acceptedAnswers": ["rigid"],
+                  "explanationVi": "'The overall structure might be less rigid' — cấu trúc tổng thể bớt cứng nhắc hơn."
+                },
+                {
+                  "blankId": "b9",
+                  "numberLabel": "(9)",
+                  "points": 1,
+                  "acceptedAnswers": ["asymmetry"],
+                  "explanationVi": "'and asymmetry is often used for a unique look' — sự bất đối xứng."
+                },
+                {
+                  "blankId": "b10",
+                  "numberLabel": "(10)",
+                  "points": 1,
+                  "acceptedAnswers": ["prioritize", "prioritise"],
+                  "explanationVi": "'prioritize both nature and sustainability' — ưu tiên cả thiên nhiên lẫn tính bền vững."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "vocabulary": {
+      "title": "Part 2: Vocabulary & Useful Language (Units 1–6 & Hedging)",
+      "points": 30,
+      "instruction": "Choose the best answer for Questions 7–26 (20 questions × 1.5 marks = 30 marks).",
+      "questions": [
+        {
+          "id": "kthp03-q7",
+          "lmsNumber": 7,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 2,
+          "category": "Vocabulary • Unit 2 HCI",
+          "prompt": "Users' overall feelings and satisfaction when interacting with a digital product are part of ______.",
+          "options": ["interface", "user experience", "technological competence", "output"],
+          "correctIndex": 1,
+          "explanationVi": "'user experience' (UX – trải nghiệm người dùng) bao gồm tổng thể cảm xúc, nhận thức và sự hài lòng khi sử dụng sản phẩm."
+        },
+        {
+          "id": "kthp03-q8",
+          "lmsNumber": 8,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 2,
+          "category": "Vocabulary • Unit 2 HCI",
+          "prompt": "HCI research is ______, combining psychology, design, and computer science.",
+          "options": ["technological", "multidisciplinary", "ergonomic", "manual"],
+          "correctIndex": 1,
+          "explanationVi": "'multidisciplinary' (đa ngành) giải thích trực tiếp cho vế sau 'combining psychology, design, and computer science'."
+        },
+        {
+          "id": "kthp03-q9",
+          "lmsNumber": 9,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 2,
+          "category": "Vocabulary • Unit 2 HCI",
+          "prompt": "Workplace ______ improves comfort and reduces physical strain for employees.",
+          "options": ["ergonomics", "accessibility", "perception", "navigation"],
+          "correctIndex": 0,
+          "explanationVi": "'ergonomics' (công thái học) nghiên cứu thiết kế môi trường làm việc nhằm tăng sự thoải mái và giảm căng thẳng thể chất."
+        },
+        {
+          "id": "kthp03-q10",
+          "lmsNumber": 10,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 2,
+          "category": "Vocabulary • Unit 2 HCI",
+          "prompt": "______ is a problem-solving approach that emphasizes empathy and user needs.",
+          "options": ["Output", "Navigation", "Ergonomics", "Design thinking"],
+          "correctIndex": 3,
+          "explanationVi": "'Design thinking' (Tư duy thiết kế) là phương pháp giải quyết vấn đề đặt sự thấu cảm (empathy) và nhu cầu người dùng làm trung tâm."
+        },
+        {
+          "id": "kthp03-q11",
+          "lmsNumber": 11,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 2,
+          "category": "Hedging • Softening Criticism",
+          "originalSentence": "The button is confusing.",
+          "prompt": "Which sentence best hedges the design criticism above in a professional manner?",
+          "options": [
+            "The button is obviously unclear because its label is completely inappropriate.",
+            "The button is clearly confusing because its label is not specific enough.",
+            "The button seems unclear because its label may not be specific enough.",
+            "The button is definitely confusing because its label is poorly designed."
+          ],
+          "correctIndex": 2,
+          "explanationVi": "Sử dụng động từ rào đón 'seems unclear' kết hợp 'may not be specific enough' giúp góp ý thiết kế lịch sự, khách quan mà không công kích cá nhân."
+        },
+        {
+          "id": "kthp03-q12",
+          "lmsNumber": 12,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary • Unit 1 ICT & AI",
+          "prompt": "Large-scale cyberattacks on enterprise networks can result in severe ______.",
+          "options": ["diagnoses", "identifications", "immersions", "data breaches"],
+          "correctIndex": 3,
+          "explanationVi": "'data breaches' (các vụ rò rỉ/xâm phạm dữ liệu) là hậu quả trực tiếp của các cuộc tấn công mạng quy mô lớn."
+        },
+        {
+          "id": "kthp03-q13",
+          "lmsNumber": 13,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary • Unit 1 ICT & AI",
+          "prompt": "Forward-looking companies ______ AI tools to gain competitive advantage and improve efficiency.",
+          "options": ["leverage", "perceive", "rely", "capitalize"],
+          "correctIndex": 0,
+          "explanationVi": "Ngoại động từ 'leverage' đi trực tiếp với tân ngữ ('leverage AI tools' = tận dụng công cụ AI); 'rely' và 'capitalize' bắt buộc phải có giới từ 'on'."
+        },
+        {
+          "id": "kthp03-q14",
+          "lmsNumber": 14,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary • Unit 1 ICT & AI",
+          "prompt": "Future intelligent systems will grant machines more ______ to operate independently.",
+          "options": ["autonomy", "reliance", "bias", "paradigm"],
+          "correctIndex": 0,
+          "explanationVi": "'autonomy' (quyền tự chủ / khả năng tự vận hành độc lập) khớp hoàn toàn với cụm 'to operate independently'."
+        },
+        {
+          "id": "kthp03-q15",
+          "lmsNumber": 15,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary • Unit 1 ICT & AI",
+          "prompt": "Ethical decisions in artificial intelligence require a ______ understanding of social impacts.",
+          "options": ["automated", "pivotal", "agile", "nuanced"],
+          "correctIndex": 3,
+          "explanationVi": "'a nuanced understanding' (sự thấu hiểu tinh tế, đa chiều) là cụm collocation chuẩn học thuật cho các quyết định đạo đức AI."
+        },
+        {
+          "id": "kthp03-q16",
+          "lmsNumber": 16,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Vocabulary • Emerging Media",
+          "prompt": "Virtual reality headsets can ______ users in realistic three-dimensional digital environments.",
+          "options": ["leverage", "diagnose", "immerse", "identify"],
+          "correctIndex": 2,
+          "explanationVi": "Cấu trúc 'immerse users in...' (làm người dùng đắm chìm vào môi trường số chân thực) là đặc trưng của công nghệ VR."
+        },
+        {
+          "id": "kthp03-q17",
+          "lmsNumber": 17,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 3,
+          "category": "Hedging • Making Suggestions",
+          "prompt": "Choose the most professional hedged suggestion during a UX review:",
+          "options": [
+            "The necessary solution is to make the button label more specific.",
+            "One possible solution is to make the button label more specific.",
+            "The obvious solution is to make the button label more specific.",
+            "The only acceptable solution is to make the button label more specific."
+          ],
+          "correctIndex": 1,
+          "explanationVi": "'One possible solution is to...' (Một giải pháp khả thi là...) mở ra hướng cải tiến chuyên nghiệp mà không áp đặt tuyệt đối."
+        },
+        {
+          "id": "kthp03-q18",
+          "lmsNumber": 18,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary • Urban Planning",
+          "prompt": "A ______ city uses land efficiently and reduces urban sprawl.",
+          "options": ["global", "compact", "planetary", "presumable"],
+          "correctIndex": 1,
+          "explanationVi": "'compact city' (mô hình đô thị nén) sử dụng hiệu quả quỹ đất và giảm tình trạng đô thị hóa dàn trải (urban sprawl)."
+        },
+        {
+          "id": "kthp03-q19",
+          "lmsNumber": 19,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary • Urban Planning",
+          "prompt": "Rapid urban growth can cause severe ______ on public transport and housing systems.",
+          "options": ["sustainability", "infrastructure strain", "aesthetics", "mitigation"],
+          "correctIndex": 1,
+          "explanationVi": "'cause infrastructure strain on...' (gây áp lực/quá tải lên cơ sở hạ tầng giao thông và nhà ở)."
+        },
+        {
+          "id": "kthp03-q20",
+          "lmsNumber": 20,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary • Architecture",
+          "prompt": "The modernist principle that architectural design should be driven by purpose is known as ______.",
+          "options": ["modernism", "form follows function", "industrialization", "revivalist style"],
+          "correctIndex": 1,
+          "explanationVi": "'form follows function' (hình thức đi sau công năng) là nguyên lý cốt lõi khẳng định thiết kế phải xuất phát từ mục đích sử dụng."
+        },
+        {
+          "id": "kthp03-q21",
+          "lmsNumber": 21,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary • Architecture",
+          "prompt": "______ integrate plants, daylight, and natural elements directly into architectural design.",
+          "options": ["Biophilic spaces", "Revivalist styles", "Constructivist forms", "Sterile interiors"],
+          "correctIndex": 0,
+          "explanationVi": "'Biophilic spaces' (không gian ưa sinh thái) đưa cây xanh, ánh sáng và thiên nhiên vào kiến trúc để kết nối con người với tự nhiên."
+        },
+        {
+          "id": "kthp03-q22",
+          "lmsNumber": 22,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary • Architecture",
+          "prompt": "______ help shade buildings from direct sunlight and reduce indoor heat gain.",
+          "options": ["Open floorplans", "Clean lines", "Roof overhangs", "Panoramic views"],
+          "correctIndex": 2,
+          "explanationVi": "'Roof overhangs' (mái đua / phần mái nhô ra) giúp che nắng trực tiếp và giảm hấp thụ nhiệt cho tòa nhà."
+        },
+        {
+          "id": "kthp03-q23",
+          "lmsNumber": 23,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary • Project Management",
+          "prompt": "What happens during an Agile sprint retrospective?",
+          "options": [
+            "The team defines the complete product vision initially",
+            "The team approves purchases from external project suppliers",
+            "The team reflects on ways to improve its internal process",
+            "The team signs final contracts with government regulators"
+          ],
+          "correctIndex": 2,
+          "explanationVi": "Trong buổi 'sprint retrospective' (họp cải tiến Sprint), nhóm cùng nhìn lại quy trình làm việc vừa qua để cải thiện cho Sprint tiếp theo."
+        },
+        {
+          "id": "kthp03-q24",
+          "lmsNumber": 24,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary • Lean Management",
+          "prompt": "Which production concept is most closely associated with a Lean pull-based system?",
+          "options": [
+            "Large-batch production based on available storage capacity",
+            "Long-term production based on estimated market conditions",
+            "Fixed-volume production based on annual company targets",
+            "Just-in-time production based on actual customer needs"
+          ],
+          "correctIndex": 3,
+          "explanationVi": "Hệ thống kéo (Establish Pull) trong Lean gắn liền với mô hình sản xuất vừa đúng lúc ('Just-in-time production based on actual customer needs')."
+        },
+        {
+          "id": "kthp03-q25",
+          "lmsNumber": 25,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Vocabulary • Emerging Media",
+          "prompt": "A mobile app design strategy that prioritizes smartphone screens before desktop layouts is called ______.",
+          "options": ["ad-supported", "mobile-first", "geographical tagging", "static publishing"],
+          "correctIndex": 1,
+          "explanationVi": "'mobile-first' là chiến lược thiết kế ưu tiên trải nghiệm trên thiết bị di động trước tiên."
+        },
+        {
+          "id": "kthp03-q26",
+          "lmsNumber": 26,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Hedging • Identifying a Possible Problem",
+          "prompt": "You want to mention a possible readability issue without sounding overly certain. Which sentence is best?",
+          "options": [
+            "The small text will lead to readability problems for some users.",
+            "The small text clearly leads to readability problems for some users.",
+            "The small text always leads to readability problems for some users.",
+            "The small text could lead to readability problems for some users."
+          ],
+          "correctIndex": 3,
+          "explanationVi": "Động từ khuyết thiếu 'could lead to' kết hợp 'for some users' nêu vấn đề tiềm ẩn một cách thận trọng, đúng chuẩn Hedging trên UEH LMS."
+        }
+      ]
+    },
+    "reading": {
+      "title": "Part 3: Reading Comprehension (Minimalist Architecture & Clean Lines)",
+      "points": 20,
+      "passage": {
+        "title": "MINIMALIST ARCHITECTURE & CLEAN LINES",
+        "source": "UEH LMS CTD2 Reading Compilation (Unit 4 / Extra Academic Reading)",
+        "instruction": "Read the 6-paragraph article and complete Questions 27–35.",
+        "paragraphs": [
+          {
+            "id": "p1",
+            "label": "Paragraph 1",
+            "text": "In contemporary architecture, clean lines have become one of the most recognizable visual signals. Yet in strong design, clean lines are not only about appearance. They show how architects are using simplicity to create calm, order, and purpose in spaces where people live, work, and gather."
+          },
+          {
+            "id": "p2",
+            "label": "Paragraph 2",
+            "text": "The modern focus on clean lines grew out of architectural modernism and minimalism—a movement where “simplicity runs at the core.” Rather than relying on heavy ornament, modern architects allowed structure, geometry, and material honesty to carry the visual identity of a building. However, clean lines are not just empty surfaces. They are part of a system that carefully uses space, light, proportion, and materials."
+          },
+          {
+            "id": "p3",
+            "label": "Paragraph 3",
+            "text": "Clean lines also shape the everyday experience of a building. When details are reduced, users may notice the quality of light, the texture of stone or wood, the rhythm of walls, and the movement between rooms. A simple corridor or open living space can feel calmer because the eye is not constantly pulled toward visual noise."
+          },
+          {
+            "id": "p4",
+            "label": "Paragraph 4",
+            "text": "In public and commercial buildings, clean lines also play a clear symbolic role. Clean lines often communicate professionalism, luxury, efficiency, and timelessness. In offices, galleries, hotels, and tech campuses, this aesthetic suggests clarity and confidence."
+          },
+          {
+            "id": "p5",
+            "label": "Paragraph 5",
+            "text": "Still, clean lines are not automatically good design. When minimalism is used in a shallow way—focused only on plain surfaces—buildings can feel cold, sterile, or impractical. Flat roofs may leak if drainage is poorly planned, large glass walls can create heat gain or privacy problems, and sharp white interiors can show wear quickly without durable materials."
+          },
+          {
+            "id": "p6",
+            "label": "Paragraph 6",
+            "text": "The most effective contemporary architecture treats clean lines as a discipline rather than a trend. Good minimalist architecture does not remove detail because detail is bad. It removes unnecessary detail, making the important parts of the building clearer. Ultimately, clean lines succeed when beauty and function reinforce each other, creating spaces that feel effortless on the surface because they were carefully resolved underneath."
+          }
+        ]
+      },
+      "questions": [
+        {
+          "id": "kthp03-q27",
+          "lmsNumber": 27,
+          "type": "mcq",
+          "points": 2,
+          "unit": 4,
+          "category": "Reading MCQ",
+          "prompt": "According to Paragraph 1, what do clean lines represent in strong contemporary design?",
+          "options": [
+            "A trend focused mostly on surface decoration",
+            "A way to make buildings larger and more expensive",
+            "A method for hiding structural elements",
+            "A way to create calm, order, and purpose"
+          ],
+          "correctIndex": 3,
+          "evidenceQuote": "They show how architects are using simplicity to create calm, order, and purpose in spaces where people live, work, and gather.",
+          "explanationVi": "Đoạn 1 nêu rõ đường nét tinh gọn thể hiện cách kiến trúc sư dùng sự tối giản để tạo nên sự tĩnh tại, trật tự và mục đích cho không gian ('create calm, order, and purpose')."
+        },
+        {
+          "id": "kthp03-q28",
+          "lmsNumber": 28,
+          "type": "mcq",
+          "points": 2,
+          "unit": 4,
+          "category": "Reading MCQ",
+          "prompt": "Why does the author state in Paragraph 2 that “clean lines are not just empty surfaces”?",
+          "options": [
+            "To argue that minimalism has failed",
+            "To explain why old buildings had more ornament",
+            "To criticize modern materials",
+            "To show that clean lines are part of careful design"
+          ],
+          "correctIndex": 3,
+          "evidenceQuote": "However, clean lines are not just empty surfaces. They are part of a system that carefully uses space, light, proportion, and materials.",
+          "explanationVi": "Câu kế tiếp trong Đoạn 2 giải thích ngay: chúng là một phần của hệ thống sử dụng cẩn trọng không gian, ánh sáng, tỷ lệ và vật liệu."
+        },
+        {
+          "id": "kthp03-q29",
+          "lmsNumber": 29,
+          "type": "mcq",
+          "points": 2,
+          "unit": 4,
+          "category": "Reading MCQ",
+          "prompt": "Which of the following is NOT mentioned in Paragraph 5 as a possible problem of shallow minimalism?",
+          "options": [
+            "Spaces can feel cold or impractical",
+            "Large glass walls can cause heat or privacy issues",
+            "White interiors can show wear quickly",
+            "Simple roofs may always collect rainwater"
+          ],
+          "correctIndex": 3,
+          "evidenceQuote": "Flat roofs may leak if drainage is poorly planned, large glass walls can create heat gain or privacy problems, and sharp white interiors can show wear quickly...",
+          "explanationVi": "Đoạn 5 chỉ nói mái bằng có thể bị thấm dột nếu hệ thống thoát nước quy hoạch kém ('if drainage is poorly planned'), KHÔNG nói mái đơn giản luôn tích nước mưa."
+        },
+        {
+          "id": "kthp03-q30",
+          "lmsNumber": 30,
+          "type": "mcq",
+          "points": 2,
+          "unit": 4,
+          "category": "Reading MCQ",
+          "prompt": "What is the main purpose of the entire passage?",
+          "options": [
+            "To explain how clean lines can serve beauty and function",
+            "To argue against minimalist architecture",
+            "To give instructions on building flat roofs",
+            "To compare historic and modern furniture"
+          ],
+          "correctIndex": 0,
+          "evidenceQuote": "Ultimately, clean lines succeed when beauty and function reinforce each other...",
+          "explanationVi": "Toàn bài phân tích cách đường nét tối giản phục vụ hài hòa cả thẩm mỹ lẫn công năng ('beauty and function reinforce each other')."
+        },
+        {
+          "id": "kthp03-q31",
+          "lmsNumber": 31,
+          "type": "tfng",
+          "points": 2,
+          "unit": 4,
+          "category": "True / False / Not Given",
+          "instruction": "Decide whether the following statements are True, False, or Not Given.",
+          "prompt": "Modern architects relied heavily on elaborate ornament to express a building's visual identity.",
+          "options": ["True", "False", "Not Given"],
+          "correctIndex": 1,
+          "evidenceQuote": "Rather than relying on heavy ornament, modern architects allowed structure, geometry, and material honesty to carry the visual identity of a building.",
+          "explanationVi": "FALSE — Đoạn 2 khẳng định thay vì dựa vào trang trí cầu kỳ ('Rather than relying on heavy ornament'), kiến trúc sư hiện đại dùng kết cấu, hình học và tính chân thực của vật liệu."
+        },
+        {
+          "id": "kthp03-q32",
+          "lmsNumber": 32,
+          "type": "tfng",
+          "points": 2,
+          "unit": 4,
+          "category": "True / False / Not Given",
+          "prompt": "Reducing visual noise in corridors or open living spaces can help occupants feel calmer.",
+          "options": ["True", "False", "Not Given"],
+          "correctIndex": 0,
+          "evidenceQuote": "A simple corridor or open living space can feel calmer because the eye is not constantly pulled toward visual noise.",
+          "explanationVi": "TRUE — Đoạn 3 nêu trực tiếp hành lang đơn giản hoặc không gian mở mang lại cảm giác yên bình hơn vì mắt không bị kéo vào nhiễu thị giác."
+        },
+        {
+          "id": "kthp03-q33",
+          "lmsNumber": 33,
+          "type": "tfng",
+          "points": 2,
+          "unit": 4,
+          "category": "True / False / Not Given",
+          "prompt": "Minimalist commercial buildings are significantly cheaper to insure than historic buildings.",
+          "options": ["True", "False", "Not Given"],
+          "correctIndex": 2,
+          "explanationVi": "NOT GIVEN — Bài đọc hoàn toàn không đề cập hay so sánh chi phí bảo hiểm (insurance costs) giữa công trình tối giản và công trình cổ."
+        },
+        {
+          "id": "kthp03-q34",
+          "lmsNumber": 34,
+          "type": "tfng",
+          "points": 2,
+          "unit": 4,
+          "category": "True / False / Not Given",
+          "prompt": "Effective minimalist architecture eliminates every single detail from a building because all detail is considered harmful.",
+          "options": ["True", "False", "Not Given"],
+          "correctIndex": 1,
+          "evidenceQuote": "Good minimalist architecture does not remove detail because detail is bad. It removes unnecessary detail, making the important parts of the building clearer.",
+          "explanationVi": "FALSE — Đoạn 6 chỉ rõ kiến trúc tối giản tốt không xóa bỏ mọi chi tiết vì chi tiết là xấu, mà chỉ lược bỏ các chi tiết không cần thiết."
+        },
+        {
+          "id": "kthp03-q35",
+          "lmsNumber": 35,
+          "type": "cloze",
+          "points": 4,
+          "unit": 4,
+          "category": "Reading Fill-in-the-blank",
+          "instruction": "Fill in each blank with ONE suitable word from the article (2 blanks × 2.0 marks = 4 marks).",
+          "wordLimit": 1,
+          "wordLimitLabel": "ONE WORD ONLY",
+          "bullets": [
+            "1. Architects use {{r1}} to create calm, order, and purpose in spaces where people live, work, and gather.",
+            "2. The most effective contemporary architecture treats clean lines as a {{r2}} rather than a passing trend."
+          ],
+          "blanks": [
+            {
+              "blankId": "r1",
+              "numberLabel": "(1)",
+              "points": 2,
+              "acceptedAnswers": ["simplicity"],
+              "explanationVi": "Trích nguyên văn Đoạn 1: 'They show how architects are using simplicity to create calm, order, and purpose...'"
+            },
+            {
+              "blankId": "r2",
+              "numberLabel": "(2)",
+              "points": 2,
+              "acceptedAnswers": ["discipline"],
+              "explanationVi": "Trích nguyên văn Đoạn 6: 'The most effective contemporary architecture treats clean lines as a discipline rather than a trend.'"
+            }
+          ]
+        }
+      ]
+    },
+    "writing": {
+      "id": "kthp03-writing",
+      "lmsNumber": 36,
+      "points": 30,
+      "durationMinutes": 20,
+      "title": "WRITING an Argumentative Essay: AI & Automation in Modern Workplaces",
+      "sourceReference": "CTD2 Units 1, 3 & 6 Academic Writing Synthesis (ICT, Business Systems & Project Management)",
+      "contextIntro": "Organizations across technology, design, and project management are rapidly adopting AI-driven automation.",
+      "topicPrompt": "“AI-powered automation tools in modern organizations will empower human professionals rather than replace them.”",
+      "wordRange": {
+        "min": 200,
+        "max": 250
+      },
+      "structureGuide": [
+        {
+          "part": "Introduction",
+          "detail": "Hook on workplace automation, background context, and clear thesis statement."
+        },
+        {
+          "part": "Body 1",
+          "detail": "Supporting argument (automating repetitive workflows & data analytics frees professionals for strategic/creative work) + concrete example."
+        },
+        {
+          "part": "Body 2",
+          "detail": "Counterargument (fears of job displacement in routine roles) + refutation (human judgment, empathy, and leadership remain irreplaceable)."
+        },
+        {
+          "part": "Conclusion",
+          "detail": "Restate thesis, summarize main points, and offer a forward-looking recommendation on upskilling."
+        }
+      ],
+      "requirements": [
+        "Write an argumentative essay of 200–250 words.",
+        "Incorporate CTD2 academic vocabulary (e.g., leverage, workflow, optimization, nuanced, iterative) and hedging expressions.",
+        "Provide at least one clear real-world example."
+      ],
+      "suggestedAnswerTitle": "C1 Suggested Model Essay (236 words)",
+      "suggestedAnswer": "Rapid advancements in artificial intelligence have reshaped how modern organizations manage workflows and make decisions. While rapid automation often sparks anxiety about job security, this essay argues that AI-powered tools primarily empower human professionals rather than replace them.\n\nFirst, intelligent automation enhances productivity by handling repetitive tasks, allowing specialists to focus on creative and strategic priorities. In IT project management and user-centered design, for instance, teams leverage analytics platforms to monitor schedules, detect risks, and process user feedback instantaneously. Freed from manual data entry, project managers and designers can dedicate more attention to stakeholder communication, empathy-driven problem solving, and iterative innovation.\n\nAdmittedly, critics contend that automation might displace workers in routine administrative roles, potentially widening skill gaps across industries. However, this concern overlooks the nuanced human capabilities that algorithms cannot replicate. Complex ethical judgment, cross-functional leadership, and cultural sensitivity require human insight. Rather than eliminating professionals, AI shifts their responsibilities toward higher-value supervision and decision-making, provided organizations invest in continuous reskilling.\n\nIn conclusion, AI-driven automation functions best as a catalyst for human potential rather than a substitute for talent. By streamlining operational efficiency while relying on human creativity and ethical oversight, organizations can build more resilient and innovative workplaces.",
+      "suggestedAnswerWordCount": 205,
+      "suggestedAnswerNotesVi": [
+        "Tích hợp tự nhiên từ vựng cốt lõi Units 1–6: 'workflows', 'user-centered design', 'leverage', 'analytics', 'stakeholder', 'iterative', 'nuanced', 'algorithms', 'resilient'.",
+        "Sử dụng cấu trúc nhượng bộ & Hedging học thuật C1: 'While rapid automation often sparks...', 'Admittedly, critics contend that automation might displace...', 'potentially widening...'."
+      ]
+    }
+  }
+}

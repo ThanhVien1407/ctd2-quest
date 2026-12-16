@@ -1,0 +1,725 @@
+{
+  "id": "pdf-final-practice-02",
+  "order": 2,
+  "code": "PDF-02",
+  "title": "Đề Luyện Cuối Kỳ CTD2 [Bản PDF & Writing Đô Thị Xanh]",
+  "subtitle": "Thứ tự câu hỏi 1–35 chuẩn file PDF Đề luyện cuối kỳ + Đề Writing LMS 30đ về Green Spaces in Urban Design",
+  "badge": "Bản PDF + Writing LMS #2",
+  "sourceTag": "Đề luyện cuối kì CTD2.pdf + LMS Writing",
+  "durationMinutes": {
+    "objectiveLvr": 40,
+    "writing": 20,
+    "fullExam": 60
+  },
+  "marks": {
+    "listening": 20,
+    "vocabulary": 30,
+    "reading": 20,
+    "objectiveTotal": 70,
+    "writing": 30,
+    "total": 100
+  },
+  "parts": {
+    "listening": {
+      "title": "Part 1: Listening Comprehension",
+      "points": 20,
+      "sections": [
+        {
+          "id": "pdf02-listen-p1",
+          "title": "LISTENING - PART 1",
+          "topic": "Why sustainable urban development is so important",
+          "sourceLabel": "Đề luyện cuối kì Tiếng Anh Chuyên ngành CTD2 (Trang 1)",
+          "instruction": "Listen to the talk and choose the best answer A, B, C, or D for Questions 1–5.",
+          "durationLabel": "03:12",
+          "ttsScript": "Welcome to today's talk on why sustainable urban development is so important. As cities around the world expand rapidly, sustainable urban management must integrate three core dimensions: the social dimension, the economic dimension, and the environmental dimension. First, sustainable urban development brings clear benefits to citizens and local economies. By investing in green infrastructure, which refers not only to parks and green spaces in urban areas, but also to buildings constructed from recycled materials and clean public transportation systems, cities can significantly improve air quality, create new green jobs, and even reduce the long-term cost of living for residents. Notice that sustainable urban planning aims to ease mobility rather than cause increased traffic congestion. Second, how can sustainable practices help cities reduce their impact on global warming? By introducing clean-energy practices that reduce reliance on fossil fuels, minimizing urban waste, and expanding low-emission transit networks, cities can sharply cut carbon emissions. Third, from an economic perspective, businesses also gain substantial advantages. Adopting energy efficiency measures in commercial buildings can lead to lower operating costs for businesses while attracting innovative enterprises and talent to the city. Finally, sustainable urban development promotes social inclusion. By providing improved, affordable public transportation for all citizens, alongside equitable access to green spaces, healthcare, education, and employment opportunities, cities can ensure that growth benefits every resident fairly.",
+          "transcriptEn": "Sustainable urban management integrates social, economic, and environmental dimensions. Green infrastructure—buildings constructed from recycled materials, parks and green spaces in urban areas, and public transportation systems—helps improve air quality, create jobs, and reduce the cost of living (unlike increased traffic congestion). Cities reduce their global warming impact by introducing practices that reduce reliance on fossil fuels. For businesses, energy efficiency leads to lower operating costs. Socially, improved public transportation for all citizens promotes social inclusion.",
+          "transcriptVi": "Quản lý đô thị bền vững kết hợp ba chiều cạnh: xã hội, kinh tế và môi trường. Hạ tầng xanh (tòa nhà từ vật liệu tái chế, công viên & mảng xanh đô thị, giao thông công cộng) giúp cải thiện không khí, tạo việc làm và giảm chi phí sinh hoạt (trái ngược với ùn tắc giao thông). Các thành phố giảm tác động nóng lên toàn cầu nhờ giảm phụ thuộc vào nhiên liệu hóa thạch. Với doanh nghiệp, hiệu quả năng lượng giúp giảm chi phí vận hành. Về mặt xã hội, nâng cấp giao thông công cộng cho mọi người dân giúp thúc đẩy hòa nhập xã hội.",
+          "questions": [
+            {
+              "id": "pdf02-q1",
+              "lmsNumber": 1,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "Which of the following is NOT mentioned as a benefit of sustainable urban development?",
+              "options": [
+                "Reduced cost of living for citizens",
+                "Improved air quality",
+                "Creation of jobs",
+                "Increased traffic congestion"
+              ],
+              "correctIndex": 3,
+              "explanationVi": "Đáp án đúng trong PDF: D. Increased traffic congestion (tăng ùn tắc giao thông không phải lợi ích của phát triển đô thị bền vững)."
+            },
+            {
+              "id": "pdf02-q2",
+              "lmsNumber": 2,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "What does the phrase \"green infrastructure\" refer to?",
+              "options": [
+                "Buildings constructed from recycled materials",
+                "Parks and green spaces in urban areas",
+                "All are correct.",
+                "Public transportation systems"
+              ],
+              "correctIndex": 2,
+              "explanationVi": "Đáp án đúng trong PDF: C. All are correct. (Hạ tầng xanh bao gồm cả công trình từ vật liệu tái chế, công viên đô thị và hệ thống giao thông công cộng)."
+            },
+            {
+              "id": "pdf02-q3",
+              "lmsNumber": 3,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "How can sustainable practices help cities reduce their impact on global warming?",
+              "options": [
+                "By introducing practices that reduce reliance on fossil fuels",
+                "By creating a reliance on non-renewable energy sources",
+                "By increasing the amount of waste produced",
+                "By decreasing public transportation options"
+              ],
+              "correctIndex": 0,
+              "explanationVi": "Đáp án đúng trong PDF: A. By introducing practices that reduce reliance on fossil fuels."
+            },
+            {
+              "id": "pdf02-q4",
+              "lmsNumber": 4,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "Which best reflects the economic benefits of sustainable urban development for businesses?",
+              "options": [
+                "Sustainable development reduces job opportunities in cities.",
+                "Sustainable initiatives do not attract new enterprises to cities.",
+                "Energy efficiency can lead to lower operating costs for businesses.",
+                "Sustainable practices create a financial burden for businesses."
+              ],
+              "correctIndex": 2,
+              "explanationVi": "Đáp án đúng trong PDF: C. Energy efficiency can lead to lower operating costs for businesses."
+            },
+            {
+              "id": "pdf02-q5",
+              "lmsNumber": 5,
+              "type": "mcq",
+              "points": 2,
+              "unit": 4,
+              "category": "Listening - Part 1",
+              "prompt": "How can sustainable urban development promote social inclusion in cities?",
+              "options": [
+                "By providing improved public transportation for all citizens.",
+                "By creating fewer opportunities for education and employment.",
+                "By increasing the cost of essential services.",
+                "By limiting access to green spaces for lower-income residents."
+              ],
+              "correctIndex": 0,
+              "explanationVi": "Đáp án đúng trong PDF: A. By providing improved public transportation for all citizens."
+            }
+          ]
+        },
+        {
+          "id": "pdf02-listen-p2",
+          "title": "LISTENING - PART 2",
+          "topic": "Urban development – a sustainable future",
+          "sourceLabel": "Đề luyện cuối kì Tiếng Anh Chuyên ngành CTD2 (Trang 1–2)",
+          "instruction": "Note-taking - Complete the note with ONE suitable word in each blank.",
+          "durationLabel": "01:35",
+          "ttsScript": "Urban development: a sustainable future. Urbanization is a global phenomenon with positive and negative influences on modern society. Because cities are growing at an unprecedented pace, sustainable urban development is essential for addressing urban challenges and providing for economic growth and the environment. At its core, sustainable urban development ensures cities meet current needs without compromising future generations. Prioritizing economic, environmental, and social sustainability is a key aspect of sustainable urban development. Ultimately, the goal is to create resilient cities that support economic, social, and ecological resilience. To achieve this, sustainable development aims to balance quality of life with economic and environmental requirements. Practical strategies for improving transportation, housing, public safety, and health are all integral parts of sustainable development. Finally, holistic approaches to urban planning consider the needs of local communities and the natural environment together.",
+          "transcriptEn": "Urbanization is a global phenomenon with (1) positive and (2) negative influences. Sustainable urban development is (3) essential for addressing challenges and providing for growth and the environment. Sustainable urban development ensures cities meet (4) current needs without compromising future generations. Prioritizing economic, (5) environmental, and social sustainability is a key aspect of sustainable urban development. The goal is to create (6) resilient cities that support economic, social, and ecological resilience. Sustainable development aims to (7) balance quality of life with economic and environmental requirements. Strategies for improving transportation, (8) housing, public safety, and health are part of sustainable development. (9) Holistic approaches to urban planning consider the needs of local (10) communities and the natural environment.",
+          "transcriptVi": "Đô thị hóa có cả ảnh hưởng (1) positive và (2) negative. Phát triển đô thị bền vững là (3) essential, giúp đáp ứng nhu cầu (4) current mà không ảnh hưởng thế hệ tương lai. Cần ưu tiên bền vững kinh tế, (5) environmental và xã hội để tạo nên các đô thị (6) resilient, nhằm (7) balance chất lượng sống với kinh tế & môi trường. Chiến lược cải thiện giao thông, (8) housing, an toàn và y tế đi cùng cách tiếp cận (9) Holistic hướng tới nhu cầu của (10) communities địa phương.",
+          "questions": [
+            {
+              "id": "pdf02-q6",
+              "lmsNumber": 6,
+              "type": "cloze",
+              "points": 10,
+              "unit": 4,
+              "category": "Listening - Part 2",
+              "title": "Note-taking: Urban development – a sustainable future",
+              "instruction": "Complete the note below (10 blanks × 1.0 mark = 10 marks). Write ONE WORD ONLY.",
+              "wordLimit": 1,
+              "wordLimitLabel": "ONE WORD ONLY",
+              "bullets": [
+                "Urbanization is a global phenomenon with {{b1}} and {{b2}} influences.",
+                "Sustainable urban development is {{b3}} for addressing challenges and providing for growth and the environment.",
+                "Sustainable urban development ensures cities meet {{b4}} needs without compromising future generations.",
+                "Prioritizing economic, {{b5}}, and social sustainability is a key aspect of sustainable urban development.",
+                "The goal is to create {{b6}} cities that support economic, social, and ecological resilience.",
+                "Sustainable development aims to {{b7}} quality of life with economic and environmental requirements.",
+                "Strategies for improving transportation, {{b8}}, public safety, and health are part of sustainable development.",
+                "{{b9}} approaches to urban planning consider the needs of local {{b10}} and the natural environment."
+              ],
+              "blanks": [
+                {
+                  "blankId": "b1",
+                  "numberLabel": "(1)",
+                  "points": 1,
+                  "acceptedAnswers": ["positive"],
+                  "explanationVi": "(1) positive — ảnh hưởng tích cực."
+                },
+                {
+                  "blankId": "b2",
+                  "numberLabel": "(2)",
+                  "points": 1,
+                  "acceptedAnswers": ["negative"],
+                  "explanationVi": "(2) negative — ảnh hưởng tiêu cực."
+                },
+                {
+                  "blankId": "b3",
+                  "numberLabel": "(3)",
+                  "points": 1,
+                  "acceptedAnswers": ["essential"],
+                  "explanationVi": "(3) essential — thiết yếu."
+                },
+                {
+                  "blankId": "b4",
+                  "numberLabel": "(4)",
+                  "points": 1,
+                  "acceptedAnswers": ["current"],
+                  "explanationVi": "(4) current — nhu cầu hiện tại (current needs)."
+                },
+                {
+                  "blankId": "b5",
+                  "numberLabel": "(5)",
+                  "points": 1,
+                  "acceptedAnswers": ["environmental"],
+                  "explanationVi": "(5) environmental — bền vững môi trường."
+                },
+                {
+                  "blankId": "b6",
+                  "numberLabel": "(6)",
+                  "points": 1,
+                  "acceptedAnswers": ["resilient"],
+                  "explanationVi": "(6) resilient — thành phố có khả năng thích ứng/chống chịu."
+                },
+                {
+                  "blankId": "b7",
+                  "numberLabel": "(7)",
+                  "points": 1,
+                  "acceptedAnswers": ["balance"],
+                  "explanationVi": "(7) balance — cân bằng chất lượng cuộc sống."
+                },
+                {
+                  "blankId": "b8",
+                  "numberLabel": "(8)",
+                  "points": 1,
+                  "acceptedAnswers": ["housing"],
+                  "explanationVi": "(8) housing — nhà ở."
+                },
+                {
+                  "blankId": "b9",
+                  "numberLabel": "(9)",
+                  "points": 1,
+                  "acceptedAnswers": ["holistic"],
+                  "explanationVi": "(9) Holistic — cách tiếp cận toàn diện."
+                },
+                {
+                  "blankId": "b10",
+                  "numberLabel": "(10)",
+                  "points": 1,
+                  "acceptedAnswers": ["communities"],
+                  "explanationVi": "(10) communities — cộng đồng địa phương."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "vocabulary": {
+      "title": "Part 2: Multiple Choice (Vocabulary, Grammar & Hedging)",
+      "points": 30,
+      "instruction": "Choose the best answer A, B, C, or D according to the official PDF question sequence (Questions 7–26, 1.5 marks each).",
+      "questions": [
+        {
+          "id": "pdf02-q7",
+          "lmsNumber": 7,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary",
+          "prompt": "In a/an …………… design approach, the team revisits and revises the project multiple times before reaching the final version.",
+          "options": ["instantaneous", "iterative", "unchanging", "random"],
+          "correctIndex": 1,
+          "explanationVi": "Đáp án đúng: B. iterative (phương pháp thiết kế lặp lại và cải tiến qua nhiều vòng)."
+        },
+        {
+          "id": "pdf02-q8",
+          "lmsNumber": 8,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Hedging • Indicating Possibility",
+          "originalSentence": "Robots will take over all our jobs in the future.",
+          "prompt": "Indicating Possibility — Choose the best hedged sentence:",
+          "options": [
+            "It's guaranteed that robots will be doing all the work in the future.",
+            "There's a possibility that automation might significantly impact the job market.",
+            "In some cases, robots could potentially replace human workers."
+          ],
+          "correctIndex": 1,
+          "explanationVi": "Đáp án đúng: B. There's a possibility that automation might significantly impact the job market."
+        },
+        {
+          "id": "pdf02-q9",
+          "lmsNumber": 9,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Vocabulary",
+          "prompt": "Social media has become a powerful tool for …………… to spread awareness about various social issues.",
+          "options": ["economists", "merchants", "activists", "investors"],
+          "correctIndex": 2,
+          "explanationVi": "Đáp án đúng: C. activists (các nhà hoạt động xã hội)."
+        },
+        {
+          "id": "pdf02-q10",
+          "lmsNumber": 10,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Vocabulary",
+          "prompt": "After launching the new app, the company experienced …………… growth in its user base, with the number of users doubling every few weeks.",
+          "options": ["marginal", "linear", "exponential", "declining"],
+          "correctIndex": 2,
+          "explanationVi": "Đáp án đúng: C. exponential (tăng trưởng theo cấp số nhân)."
+        },
+        {
+          "id": "pdf02-q11",
+          "lmsNumber": 11,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Vocabulary",
+          "prompt": "What technology adds digital objects to a live camera view on a smartphone?",
+          "options": ["Digital editing", "Instant replay", "Virtual reality", "Augmented reality"],
+          "correctIndex": 3,
+          "explanationVi": "Đáp án đúng: D. Augmented reality (thực tế tăng cường)."
+        },
+        {
+          "id": "pdf02-q12",
+          "lmsNumber": 12,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary",
+          "prompt": "The painting features a/an …………… composition, with elements unevenly distributed across the canvas.",
+          "options": ["regular", "asymmetrical", "conventional", "even"],
+          "correctIndex": 1,
+          "explanationVi": "Đáp án đúng: B. asymmetrical (bất đối xứng)."
+        },
+        {
+          "id": "pdf02-q13",
+          "lmsNumber": 13,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 2,
+          "category": "Vocabulary",
+          "prompt": "Our goal is to provide a ……………. customer experience, where users can easily navigate through all services without any disruptions.",
+          "options": ["disconnected", "manual", "fragmented", "seamless"],
+          "correctIndex": 3,
+          "explanationVi": "Đáp án đúng: D. seamless (trải nghiệm liền mạch, không gián đoạn)."
+        },
+        {
+          "id": "pdf02-q14",
+          "lmsNumber": 14,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary",
+          "prompt": "The success of the project depended not just on planning but on the precise ……… .",
+          "options": ["preparation", "execution", "observation", "brainstorming"],
+          "correctIndex": 1,
+          "explanationVi": "Đáp án đúng: B. execution (sự thực thi/triển khai chính xác)."
+        },
+        {
+          "id": "pdf02-q15",
+          "lmsNumber": 15,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 3,
+          "category": "Hedging • Expressing Uncertainty",
+          "originalSentence": "Social media is destroying society.",
+          "prompt": "Expressing Uncertainty — Choose the best hedged sentence:",
+          "options": [
+            "There's some evidence to suggest that excessive social media use might be detrimental.",
+            "It could be argued that social media plays a role in societal decline.",
+            "There's a chance that social media is having a negative impact on society."
+          ],
+          "correctIndex": 0,
+          "explanationVi": "Đáp án đúng: A. There's some evidence to suggest that excessive social media use might be detrimental."
+        },
+        {
+          "id": "pdf02-q16",
+          "lmsNumber": 16,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary",
+          "prompt": "During the workshop, participants were encouraged to …………… the proposed business strategies to identify potential weaknesses.",
+          "options": ["critique", "disregard", "recreate", "implement"],
+          "correctIndex": 0,
+          "explanationVi": "Đáp án đúng: A. critique (phân tích, phản biện để tìm điểm yếu tiềm ẩn)."
+        },
+        {
+          "id": "pdf02-q17",
+          "lmsNumber": 17,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary",
+          "prompt": "The …………… created art that served both aesthetic and social purposes.",
+          "options": ["symbolist", "impressionist", "realist", "constructivist"],
+          "correctIndex": 3,
+          "explanationVi": "Đáp án đúng: D. constructivist (nghệ sĩ trường phái Kiến tạo)."
+        },
+        {
+          "id": "pdf02-q18",
+          "lmsNumber": 18,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary",
+          "prompt": "In modern software development, …………… allows applications to run consistently across different environments.",
+          "options": ["compilation", "containerization", "data replication", "encryption"],
+          "correctIndex": 1,
+          "explanationVi": "Đáp án đúng: B. containerization (ảo hóa container)."
+        },
+        {
+          "id": "pdf02-q19",
+          "lmsNumber": 19,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary",
+          "prompt": "Maximizing the efficiency of a network to handle more data traffic with fewer resources is an example of ……………. .",
+          "options": ["upgrading", "encryption", "automation", "optimization"],
+          "correctIndex": 3,
+          "explanationVi": "Đáp án đúng: D. optimization (tối ưu hóa hiệu suất mạng)."
+        },
+        {
+          "id": "pdf02-q20",
+          "lmsNumber": 20,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 5,
+          "category": "Hedging • Balancing Perspectives",
+          "originalSentence": "Technology is making our lives easier.",
+          "prompt": "Balancing Perspectives — Choose the best hedged sentence:",
+          "options": [
+            "While technology offers undeniable benefits, it's important to consider its potential drawbacks as well.",
+            "There's no doubt that technology has revolutionized many aspects of life, offering greater convenience.",
+            "Technology is inherently complex, and its impact on people's lives is difficult to assess."
+          ],
+          "correctIndex": 0,
+          "explanationVi": "Đáp án đúng: A. While technology offers undeniable benefits, it's important to consider its potential drawbacks as well."
+        },
+        {
+          "id": "pdf02-q21",
+          "lmsNumber": 21,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 3,
+          "category": "Vocabulary",
+          "prompt": "What is the best method for a company to predict future sales trends based on past performance data?",
+          "options": ["Intuition", "Creativity", "Spreadsheets", "Analytics"],
+          "correctIndex": 3,
+          "explanationVi": "Đáp án đúng: D. Analytics (phân tích dữ liệu)."
+        },
+        {
+          "id": "pdf02-q22",
+          "lmsNumber": 22,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 1,
+          "category": "Vocabulary",
+          "prompt": "In computer science, …………… are essential for solving problems and processing data efficiently.",
+          "options": ["sensors", "algorithms", "interfaces", "servers"],
+          "correctIndex": 1,
+          "explanationVi": "Đáp án đúng: B. algorithms (thuật toán)."
+        },
+        {
+          "id": "pdf02-q23",
+          "lmsNumber": 23,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 6,
+          "category": "Vocabulary",
+          "prompt": "The partnership between the two organizations was driven by the potential for ……………, combining their resources and expertise.",
+          "options": ["divergence", "segmentation", "synergy", "independence"],
+          "correctIndex": 2,
+          "explanationVi": "Đáp án đúng: C. synergy (tính hiệp lực/cộng hưởng)."
+        },
+        {
+          "id": "pdf02-q24",
+          "lmsNumber": 24,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary",
+          "prompt": "The architect added elaborate …………… to the building’s facade to enhance its visual appeal.",
+          "options": ["functionality", "durability", "illustration", "ornamentation"],
+          "correctIndex": 3,
+          "explanationVi": "Đáp án đúng: D. ornamentation (hoa văn/chi tiết trang trí kiến trúc)."
+        },
+        {
+          "id": "pdf02-q25",
+          "lmsNumber": 25,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 4,
+          "category": "Vocabulary",
+          "prompt": "The rapid growth of cities due to …………… has led to increased demand for housing and infrastructure.",
+          "options": ["urbanization", "conservation", "digitalization", "industrialization"],
+          "correctIndex": 0,
+          "explanationVi": "Đáp án đúng: A. urbanization (đô thị hóa)."
+        },
+        {
+          "id": "pdf02-q26",
+          "lmsNumber": 26,
+          "type": "mcq",
+          "points": 1.5,
+          "unit": 2,
+          "category": "Vocabulary",
+          "prompt": "Which principle should be prioritized when designing an educational app for students with diverse learning needs?",
+          "options": ["Accessibility", "Entertainment", "Localization", "Aesthetics"],
+          "correctIndex": 0,
+          "explanationVi": "Đáp án đúng: A. Accessibility (tính dễ tiếp cận)."
+        }
+      ]
+    },
+    "reading": {
+      "title": "Part 3: Reading Comprehension",
+      "points": 20,
+      "passage": {
+        "title": "PAST, PRESENT, AND FUTURE OF EMERGING MEDIA",
+        "source": "Retrieved from https://osou.ac.in/eresources/DJMC-05-Block-01-EmergingMedia.pdf",
+        "instruction": "Read the passage and complete Questions 27–35.",
+        "paragraphs": [
+          {
+            "id": "p1",
+            "label": "Paragraph 1",
+            "text": "Mainstream media, especially print, has a long history. The printed word has around 600 years of history. With Johannes Gutenberg's printing press, we saw the printing matter on paper. Printing was started in Goa, India, in 1556. It was James Augustus Hicky who started the first English newspaper, “Bengal Gazette,” in 1780. Radio broadcasting in India was started along with several other countries of the world during the 1920s. Television came in 1959. Then, the internet came to India. Internet was made available in India in the mid-1990s. You will be able to read details on the history of the internet in the next block. Emerging media operate on the foundation of traditional media that is already in use along with the Internet platform. It provides more interactivity, and Emerging digital media platforms offer users unprecedented flexibility in how they access, interact with, and customize content to suit their preferences in mainstream media. Though we have been acquainted with websites and have been using them for the last couple of years, today's websites are totally different. They have more features than their earlier versions. The users are feeling more comfortable accessing content. They can interact with the content. The interactive websites ask the users to participate in the content generation process. A user-friendly environment with lots of interactive features helps them to operate easily."
+          },
+          {
+            "id": "p2",
+            "label": "Paragraph 2",
+            "text": "Earlier social media networks are filled with static content. Now, the focus is on real-time content. Visitors want instant updates. Media audiences no longer depend on the breaking news of television channels. Rather they see their Twitter or Facebook page to get updates or live coverage of any event. This is an important reason behind the growth of social networking sites as well as the huge user base. We are also seeing a convergence of media as another important trend. The various types of emerging media have converged with one another. Virtual reality, social media platforms, podcasts, digital modeling, etc, are converging with each other to provide new user experiences. YouTube collaborated with spatial audio to provide a better sound experience to its visitors in 2016. While accessing content from these platforms, users are getting never-before-seen experiences in real-time."
+          },
+          {
+            "id": "p3",
+            "label": "Paragraph 3",
+            "text": "The evolution of digital media has significantly affected the entire media industry. They have changed the way we interact, connect and express. Emerging media will not be going to affect traditional media outlets; rather, it will create more opportunities for both the media owners and the viewers. Users now have multiple options for experiencing new things. In order to cater to the diverse demands, media outlets are either adopting these technologies or integrating them into their existing systems. Most of the media houses are now adopting a consumer-centric approach. On digital media platforms, we see more visuals and less text. The future of the media industry is evolving toward the convergence of digital technologies with various media forms."
+          }
+        ]
+      },
+      "questions": [
+        {
+          "id": "pdf02-q27",
+          "lmsNumber": 27,
+          "type": "mcq",
+          "points": 2,
+          "unit": 5,
+          "category": "Reading MCQ",
+          "prompt": "According to the passage, which of the following statements about media history in India is true?",
+          "options": [
+            "Johannes Gutenberg introduced the first English newspaper in India.",
+            "Internet availability in India started in the early 1920s.",
+            "Television broadcasting began in 1780 with the Bengal Gazette.",
+            "Radio broadcasting in India commenced in the 1920s along with other countries."
+          ],
+          "correctIndex": 3,
+          "evidenceQuote": "Radio broadcasting in India was started along with several other countries of the world during the 1920s.",
+          "explanationVi": "Đáp án đúng trong PDF: D. Radio broadcasting in India commenced in the 1920s along with other countries."
+        },
+        {
+          "id": "pdf02-q28",
+          "lmsNumber": 28,
+          "type": "mcq",
+          "points": 2,
+          "unit": 5,
+          "category": "Reading MCQ",
+          "prompt": "According to the first paragraph, which of the following is NOT a benefit of the Internet platform?",
+          "options": [
+            "Limited accessibility for users in underdeveloped regions",
+            "Enhanced interactivity and flexibility compared to traditional media",
+            "Ability to access content from various websites and sources",
+            "Increased user comfort and interaction with content"
+          ],
+          "correctIndex": 0,
+          "explanationVi": "Đáp án đúng trong PDF: A. Limited accessibility for users in underdeveloped regions."
+        },
+        {
+          "id": "pdf02-q29",
+          "lmsNumber": 29,
+          "type": "mcq",
+          "points": 2,
+          "unit": 5,
+          "category": "Reading MCQ",
+          "prompt": "What is identified as an important reason behind the growth of social networking sites, according to paragraph 2?",
+          "options": [
+            "Introduction of virtual reality technologies",
+            "Convergence of media platforms",
+            "Dependence on breaking news from television channels",
+            "Demand for real-time updates and live coverage"
+          ],
+          "correctIndex": 3,
+          "explanationVi": "Đáp án đúng trong PDF: D. Demand for real-time updates and live coverage."
+        },
+        {
+          "id": "pdf02-q30",
+          "lmsNumber": 30,
+          "type": "mcq",
+          "points": 2,
+          "unit": 5,
+          "category": "Reading MCQ",
+          "prompt": "What is a notable trend in the convergence of emerging media?",
+          "options": [
+            "Introduction of virtual reality technologies",
+            "Integration of traditional media with emerging digital platforms",
+            "Focus on static content on social media networks",
+            "Collaboration of YouTube with spatial audio for better sound experience"
+          ],
+          "correctIndex": 3,
+          "explanationVi": "Đáp án đúng trong PDF: D. Collaboration of YouTube with spatial audio for better sound experience."
+        },
+        {
+          "id": "pdf02-q31",
+          "lmsNumber": 31,
+          "type": "tfng",
+          "points": 2,
+          "unit": 5,
+          "category": "True / False / Not Given",
+          "prompt": "Emerging media will mainly benefit media owners.",
+          "options": ["Not Given", "True", "False"],
+          "correctIndex": 2,
+          "evidenceQuote": "...it will create more opportunities for both the media owners and the viewers.",
+          "explanationVi": "Đáp án đúng trong PDF: C. False (mang lại cơ hội cho cả chủ sở hữu truyền thông lẫn người xem)."
+        },
+        {
+          "id": "pdf02-q32",
+          "lmsNumber": 32,
+          "type": "tfng",
+          "points": 2,
+          "unit": 5,
+          "category": "True / False / Not Given",
+          "prompt": "Traditional media outlets are expected to completely disappear with the rise of digital media.",
+          "options": ["False", "Not Given", "True"],
+          "correctIndex": 1,
+          "explanationVi": "Đáp án đúng trong PDF: B. Not Given."
+        },
+        {
+          "id": "pdf02-q33",
+          "lmsNumber": 33,
+          "type": "tfng",
+          "points": 2,
+          "unit": 5,
+          "category": "True / False / Not Given",
+          "prompt": "Digital media platforms are characterized by a shift towards more visual and less wordy content.",
+          "options": ["Not Given", "True", "False"],
+          "correctIndex": 1,
+          "evidenceQuote": "On digital media platforms, we see more visuals and less text.",
+          "explanationVi": "Đáp án đúng trong PDF: B. True."
+        },
+        {
+          "id": "pdf02-q34",
+          "lmsNumber": 34,
+          "type": "tfng",
+          "points": 2,
+          "unit": 5,
+          "category": "True / False / Not Given",
+          "prompt": "The future of media industry is going to witness even more radical changes.",
+          "options": ["Not Given", "True", "False"],
+          "correctIndex": 1,
+          "evidenceQuote": "The future of the media industry is evolving toward the convergence of digital technologies with various media forms.",
+          "explanationVi": "Đáp án đúng trong PDF: B. True."
+        },
+        {
+          "id": "pdf02-q35",
+          "lmsNumber": 35,
+          "type": "cloze",
+          "points": 4,
+          "unit": 5,
+          "category": "Reading Fill-in-the-blank",
+          "instruction": "Fill in each blank with ONE suitable word from the article (2 blanks × 2.0 marks = 4 marks).",
+          "wordLimit": 1,
+          "wordLimitLabel": "ONE WORD ONLY",
+          "bullets": [
+            "1. Emerging digital media platforms offer users unprecedented {{r1}} in how they access, interact with, and customize content to suit their preferences.",
+            "2. The {{r2}} of digital media has revolutionized how information is accessed and shared globally."
+          ],
+          "blanks": [
+            {
+              "blankId": "r1",
+              "numberLabel": "(1)",
+              "points": 2,
+              "acceptedAnswers": ["flexibility"],
+              "explanationVi": "Từ cần điền từ Đoạn 1: flexibility."
+            },
+            {
+              "blankId": "r2",
+              "numberLabel": "(2)",
+              "points": 2,
+              "acceptedAnswers": ["evolution"],
+              "explanationVi": "Từ cần điền từ Đoạn 3: evolution."
+            }
+          ]
+        }
+      ]
+    },
+    "writing": {
+      "id": "pdf02-writing",
+      "lmsNumber": 36,
+      "points": 30,
+      "durationMinutes": 20,
+      "title": "WRITING an Argumentative Essay: Green Spaces in Sustainable Urban Design",
+      "sourceReference": "UEH LMS Official Writing Practice #4 (30,00 marks)",
+      "contextIntro": "As the global population continues to urbanize, sustainable urban design becomes increasingly important.",
+      "topicPrompt": "“Should cities prioritize the development of green spaces even if it means higher initial costs?”",
+      "wordRange": {
+        "min": 200,
+        "max": 250
+      },
+      "structureGuide": [
+        {
+          "part": "1. Introduction (8 marks)",
+          "detail": "Including a hook, a link, and a thesis statement."
+        },
+        {
+          "part": "2. Body paragraph 1 (5 marks)",
+          "detail": "Including supporting idea 1 for the thesis (e.g., residents' physical & mental health)."
+        },
+        {
+          "part": "3. Body paragraph 2 (5 marks)",
+          "detail": "Including supporting idea 2 for the thesis (e.g., environmental quality & urban microclimate)."
+        },
+        {
+          "part": "4. Body paragraph 3 (7 marks)",
+          "detail": "Including counterargument (high initial budget burden) and refutation (long-term economic return)."
+        },
+        {
+          "part": "5. Conclusion (5 marks)",
+          "detail": "Summarize key arguments, restate thesis, and give final recommendation."
+        }
+      ],
+      "requirements": [
+        "Show your position clearly by writing an argumentative essay between 200 and 250 words.",
+        "Use academic urban-planning vocabulary and clear cohesive devices.",
+        "Include a distinct counterargument and refutation."
+      ],
+      "suggestedAnswerTitle": "Official UEH LMS Possible Answer (246 words)",
+      "suggestedAnswer": "Urbanization has been growing due to increased population, which requires smart design to make urban areas more sustainable. One key mission of sustainable urban design is to make cities greener. Therefore, developing green spaces, despite the high initial costs, should be prioritized for the long-term benefits.\n\nFirst, green spaces like parks and gardens help improve city residents’ health and well-being. In fact, they offer areas for improving mental and physical health through activities such as exercising, social communication, gardening, etc. Research shows that enjoying parks or gardens is useful for reducing stress and improving mood. Accordingly, investing in green areas can reduce healthcare costs for the residents in the long run because of their better health and more happiness.\n\nSecond, green spaces cultivate the environment. Trees and plants in cities bring better air quality, decrease urban heat from buildings, and attract various small animals to create an urban biome. These benefits make cities more sustainable places for town citizens.\n\nSome may argue that the high initial costs spent on green spaces are a disadvantage, especially for cities with limited budgets. However, these costs should be viewed as an investment. The long-term economic benefits, such as higher property values, tourism development, savings on healthcare, etc., override the initial expenses.\n\nIn short, despite the high initial investment, the advantages of better health, well-being, and a fresher environment from green spaces encourage designing smarter cities. Prioritizing green spaces is advisable for creating sustainable and livable cities for future generations.",
+      "suggestedAnswerWordCount": 246,
+      "suggestedAnswerNotesVi": [
+        "Bài mẫu chính thức từ giảng viên trên UEH LMS (246 từ — nằm gọn trong khung 200–250 từ).",
+        "Luận điểm chính (Thesis Statement) đặt cuối Mở bài với cấu trúc nhượng bộ sắc nét: 'Therefore, developing green spaces, despite the high initial costs, should be prioritized for the long-term benefits.'",
+        "Đoạn phản đề dùng Hedging chuẩn mực: 'Some may argue that...' đi kèm phản bác 'However, these costs should be viewed as an investment... override the initial expenses.'"
+      ]
+    }
+  }
+}

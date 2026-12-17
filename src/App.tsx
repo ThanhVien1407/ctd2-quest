@@ -42,7 +42,7 @@ export function App() {
   const stageKey = `${activeView}-${initialNodeId || 'root'}-${navNonce}`;
 
   return (
-    <div className="min-h-screen bg-[#F0FDF4] text-slate-800 flex flex-col">
+    <div className="min-h-screen bg-[#F0FDF4] text-slate-800 flex flex-col overflow-x-hidden">
       <TopHeaderBar
         activeView={activeView}
         onNavigateRoadmap={handleNavigateRoadmap}

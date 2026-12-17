@@ -443,6 +443,9 @@ export function FloatingAiTutor() {
     ok?: boolean;
     message?: string;
   }>({ testing: false });
+  const [mobileViewportStyle, setMobileViewportStyle] = useState<React.CSSProperties | undefined>(
+    undefined
+  );
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const lastHandledReqId = useRef<number | null>(null);
@@ -477,6 +480,55 @@ export function FloatingAiTutor() {
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [isOpen, setIsOpen]);
+
+  // Mobile (< 768px): lock body scroll & sync height/top with window.visualViewport for iOS Safari / Messenger WebView soft keyboard
+  useEffect(() => {
+    if (!isOpen) {
+      setMobileViewportStyle(undefined);
+      return;
+    }
+
+    const previousBodyOverflow = document.body.style.overflow;
+
+    const syncMobileViewport = () => {
+      const isMobile = window.innerWidth < 768;
+      if (!isMobile) {
+        document.body.style.overflow = previousBodyOverflow;
+        setMobileViewportStyle(undefined);
+        return;
+      }
+
+      document.body.style.overflow = 'hidden';
+      const vv = window.visualViewport;
+      if (vv) {
+        setMobileViewportStyle({
+          height: `${Math.round(vv.height)}px`,
+          top: `${Math.round(vv.offsetTop)}px`,
+        });
+      } else {
+        setMobileViewportStyle(undefined);
+      }
+    };
+
+    syncMobileViewport();
+
+    const vv = window.visualViewport;
+    if (vv) {
+      vv.addEventListener('resize', syncMobileViewport);
+      vv.addEventListener('scroll', syncMobileViewport);
+    }
+    window.addEventListener('resize', syncMobileViewport);
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      setMobileViewportStyle(undefined);
+      if (vv) {
+        vv.removeEventListener('resize', syncMobileViewport);
+        vv.removeEventListener('scroll', syncMobileViewport);
+      }
+      window.removeEventListener('resize', syncMobileViewport);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -637,7 +689,7 @@ export function FloatingAiTutor() {
 
   return (
     <>
-      {/* Floating Trigger Button (hidden while Right Side Drawer is open) */}
+      {/* Floating Trigger Button (Mobile: compact 52px circular Foxy + status dot; Desktop md+: full pill with label) */}
       {!isOpen && (
         <div className="fixed bottom-4 right-4 z-40">
           <motion.button
@@ -645,12 +697,20 @@ export function FloatingAiTutor() {
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
             onClick={() => setIsOpen(true)}
-            className="flex items-center gap-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 pl-2 pr-4 py-1.5 text-white shadow-xl shadow-emerald-900/20 ring-2 ring-[#FED7AA] hover:ring-[#FB923C] transition-all cursor-pointer"
+            aria-label="Mở Foxy AI Tutor"
+            className="relative flex items-center justify-center w-[52px] h-[52px] p-0 rounded-full md:w-auto md:h-auto md:gap-2.5 md:pl-2 md:pr-4 md:py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xl shadow-emerald-900/20 ring-2 ring-[#FED7AA] hover:ring-[#FB923C] transition-all cursor-pointer"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FFF7ED] border border-[#FED7AA] overflow-hidden">
+            <div className="flex h-10 w-10 md:h-9 md:w-9 items-center justify-center rounded-full bg-[#FFF7ED] border border-[#FED7AA] overflow-hidden shrink-0">
               <FoxyMascot mood="idle" size={30} showAura={false} />
             </div>
-            <div className="text-left">
+            {/* Mobile-only compact status dot */}
+            <span
+              aria-hidden="true"
+              className={`md:hidden absolute top-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-white shadow-sm ${
+                isGeminiLive ? 'bg-emerald-400 animate-pulse' : 'bg-[#FB923C]'
+              }`}
+            />
+            <div className="hidden md:block text-left">
               <div className="text-xs font-extrabold leading-none flex items-center gap-1">
                 <span>Foxy AI Tutor</span>
                 <MessageSquareText className="w-3 h-3 text-[#FDBA74]" />
@@ -666,29 +726,30 @@ export function FloatingAiTutor() {
         </div>
       )}
 
-      {/* Sleek Right Side Drawer (Desktop: fixed top-16 right-4 bottom-4 w-[400px] sm:w-[420px]; Mobile: fixed inset-0) */}
+      {/* Full-Screen Mobile (< md) / Sleek Right Side Drawer Desktop (md+: 420px) */}
       <AnimatePresence>
         {isOpen && (
           <>
-            {/* Mobile / Subtle Click-Outside Backdrop */}
+            {/* Click-Outside Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsOpen(false)}
-              className="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[1px] sm:bg-slate-900/10"
+              className="fixed inset-0 z-[90] md:z-40 bg-slate-900/25 backdrop-blur-[1px] md:bg-slate-900/10"
             />
 
             <motion.aside
               data-ai-tutor-drawer="true"
+              style={mobileViewportStyle}
               initial={{ opacity: 0, x: 48 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 48 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="fixed inset-0 sm:inset-auto sm:top-16 sm:right-4 sm:bottom-4 sm:w-[420px] z-50 flex flex-col bg-white sm:rounded-2xl shadow-2xl shadow-slate-900/20 border border-emerald-200 overflow-hidden"
+              className="fixed inset-0 w-full max-w-full h-[100dvh] rounded-none z-[100] md:inset-auto md:top-16 md:right-4 md:bottom-4 md:h-auto md:w-[420px] md:max-w-[420px] md:rounded-2xl md:z-50 flex flex-col bg-white shadow-2xl shadow-slate-900/20 md:border md:border-emerald-200 overflow-hidden"
             >
-              {/* Clean Contained Header — Zero Overflow / Zero Bleed */}
-              <div className="shrink-0 overflow-hidden bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-white flex items-center justify-between border-b border-emerald-700/20">
+              {/* Clean Contained Header — iOS Safe-Area Top Padding on Mobile */}
+              <div className="shrink-0 overflow-hidden bg-gradient-to-r from-emerald-600 to-teal-600 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3 pb-3 text-white flex items-center justify-between border-b border-emerald-700/20">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="h-10 w-10 shrink-0 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center overflow-hidden">
                     <FoxyMascot mood="cheer" size={34} showAura={false} />
@@ -840,8 +901,8 @@ export function FloatingAiTutor() {
                 )}
               </AnimatePresence>
 
-              {/* Messages Feed (expands full height of side drawer) */}
-              <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3 bg-[#F8FAFC]">
+              {/* Messages Feed (strict flex-1 min-h-0 overscroll-contain) */}
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3.5 space-y-3 bg-[#F8FAFC]">
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
@@ -920,10 +981,10 @@ export function FloatingAiTutor() {
                 ))}
               </div>
 
-              {/* Input Form */}
+              {/* Input Form — iOS Safe-Area Bottom Padding & 16px Mobile Font to Prevent Auto-Zoom */}
               <form
                 onSubmit={handleFormSubmit}
-                className="shrink-0 p-3 bg-white border-t border-slate-200/80 flex items-end gap-2"
+                className="shrink-0 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3 bg-white border-t border-slate-200/80 flex items-end gap-2"
               >
                 <textarea
                   rows={2}
@@ -936,7 +997,7 @@ export function FloatingAiTutor() {
                     }
                   }}
                   placeholder="Hỏi Foxy về từ vựng, mẹo C1 hoặc dán bài Essay để chấm..."
-                  className="flex-1 max-h-28 resize-none rounded-2xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                  className="flex-1 min-w-0 max-h-28 resize-none rounded-2xl bg-slate-50 border border-slate-200 px-3 py-2 text-base md:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
                 />
                 <button
                   type="submit"

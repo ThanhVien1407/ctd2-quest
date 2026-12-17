@@ -225,7 +225,7 @@ export function RoadmapView({ onSelectStageNode }: RoadmapViewProps) {
   };
 
   return (
-    <div className="max-w-[1440px] w-[96%] mx-auto pt-5 pb-20">
+    <div className="max-w-[1440px] w-[96%] mx-auto pt-5 pb-20 overflow-x-hidden">
       {/* Hero Dashboard Card (Emerald + Soft Orange/Apricot Harmony) */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
@@ -368,7 +368,217 @@ export function RoadmapView({ onSelectStageNode }: RoadmapViewProps) {
           }}
         />
 
-        <div className="relative w-full max-w-5xl mx-auto" style={{ height: totalHeight }}>
+        {/* Mobile (< md): Single Centered 1-Column Vertical Trail (Zero Horizontal Zig-Zag / Overflow) */}
+        <div className="flex md:hidden flex-col items-center relative z-10 w-full max-w-[92vw] mx-auto py-6 px-2 gap-4">
+          {/* Centered vertical dashed connector line */}
+          <div
+            aria-hidden="true"
+            className="absolute top-12 bottom-12 left-1/2 -translate-x-1/2 border-l-2 border-dashed border-emerald-300 pointer-events-none"
+          />
+
+          {/* Mobile Start Badge */}
+          <div className="relative z-10 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-2 text-white font-extrabold text-xs shadow-md shadow-emerald-700/20 ring-4 ring-emerald-100">
+            <Flag className="w-3.5 h-3.5 text-[#FDBA74] fill-[#FDBA74] shrink-0" />
+            <span>VẠCH XUẤT PHÁT • START</span>
+          </div>
+
+          {ROADMAP_STAGES.map((stage) => {
+            const Icon = STAGE_ICONS[stage.id];
+            const doneInStage = stage.nodes.filter((n) => completedNodes.includes(n.id)).length;
+            const totalInStage = stage.nodes.length;
+            const pct = Math.round((doneInStage / totalInStage) * 100);
+            const isAllDone = doneInStage === totalInStage;
+            const isCurrentStation = stage.id === activeStageId;
+            const totalStageXp = stage.nodes.reduce((acc, n) => acc + n.xpReward, 0);
+            const chest = stage.chestAfter;
+            const isChestOpened = chest ? openedChests.includes(chest.id) : false;
+            const canOpenChest = Boolean(chest && !isChestOpened && doneInStage >= 1);
+            const isChestNoticeOpen = Boolean(chest && selectedChestNotice?.chestId === chest.id);
+
+            return (
+              <React.Fragment key={`mobile-${stage.id}`}>
+                {/* Centered Full-Width Mobile Station Card */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedChestNotice(null);
+                    setActiveDrawerStage(stage);
+                  }}
+                  className={`relative z-10 w-full rounded-2xl bg-white p-3.5 text-left transition-all cursor-pointer border-2 ${
+                    isAllDone
+                      ? 'border-amber-400 shadow-md shadow-amber-500/10'
+                      : isCurrentStation
+                      ? 'border-[#FB923C] shadow-lg shadow-orange-500/15 ring-4 ring-[#FFEDD5]'
+                      : 'border-emerald-200/90 hover:border-[#FB923C] shadow-sm'
+                  }`}
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+                      style={{ backgroundColor: isAllDone ? '#F59E0B' : stage.accentHex }}
+                    >
+                      {isAllDone ? (
+                        <Star className="w-5 h-5 fill-white text-white" />
+                      ) : (
+                        <Icon className="w-5 h-5" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <span className="inline-flex items-center rounded-full bg-[#FFF7ED] border border-[#FED7AA] px-2 py-0.5 text-[10px] font-extrabold text-[#C2410C]">
+                            TRẠM {stage.stageNumber} • {stage.examWeight}
+                          </span>
+                          {isCurrentStation && (
+                            <span className="inline-flex items-center rounded-full bg-[#FB923C] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                              Hiện tại
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-extrabold text-[#EA580C] shrink-0">
+                          +{totalStageXp} XP
+                        </span>
+                      </div>
+
+                      <h2 className="text-sm font-extrabold text-slate-900 break-words mt-1">
+                        {stage.title.replace(/^Chặng \d+:\s*/, '')}
+                      </h2>
+                      <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
+                        {stage.subtitle}
+                      </p>
+
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex-1 min-w-[110px] flex items-center gap-2">
+                          <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${Math.max(doneInStage > 0 ? 10 : 0, pct)}%`,
+                                backgroundColor: isAllDone ? '#F59E0B' : stage.accentHex,
+                              }}
+                            />
+                          </div>
+                          <span className="text-[11px] font-extrabold text-slate-600 shrink-0">
+                            {doneInStage}/{totalInStage} mốc
+                          </span>
+                        </div>
+
+                        <span className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-2.5 py-1 text-[11px] font-extrabold text-[#C2410C]">
+                          <Layers className="w-3 h-3" />
+                          <span>Chọn bài</span>
+                          <ChevronRight className="w-3 h-3" />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </button>
+
+                {/* Centered Mobile Treasure Chest */}
+                {chest && (
+                  <div className="relative z-10 w-full flex flex-col items-center">
+                    <button
+                      type="button"
+                      onClick={() => handleChestClick(stage, chest)}
+                      className={`w-full max-w-[320px] flex items-center gap-3 rounded-2xl px-3.5 py-2.5 border-2 shadow-sm transition-all cursor-pointer ${
+                        isChestOpened
+                          ? 'bg-[#FFF7ED] border-[#FDBA74] text-[#9A3412]'
+                          : canOpenChest
+                          ? 'bg-gradient-to-r from-[#FB923C] via-amber-500 to-orange-500 border-[#FFF7ED] text-white shadow-md ring-2 ring-[#FFEDD5]'
+                          : 'bg-white/95 border-[#FED7AA] text-slate-700'
+                      }`}
+                    >
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                          isChestOpened
+                            ? 'bg-[#FFEDD5] text-[#EA580C]'
+                            : canOpenChest
+                            ? 'bg-white/25 text-white'
+                            : 'bg-[#FFF7ED] text-[#FB923C]'
+                        }`}
+                      >
+                        <Gift className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 flex-1 text-left">
+                        <div className="text-xs font-extrabold truncate">{chest.title}</div>
+                        <div
+                          className={`text-[11px] font-semibold leading-snug ${
+                            canOpenChest ? 'text-orange-50' : 'text-[#EA580C]'
+                          }`}
+                        >
+                          {isChestOpened
+                            ? '✓ Đã nhận thưởng'
+                            : canOpenChest
+                            ? `Bấm để mở ngay! +${chest.xpReward} XP`
+                            : `Hoàn thành 1 mốc Trạm ${stage.stageNumber} (+${chest.xpReward} XP)`}
+                        </div>
+                      </div>
+                    </button>
+
+                    {isChestNoticeOpen && (
+                      <div className="mt-2 w-full max-w-[320px] rounded-2xl bg-white p-3 shadow-md border-2 border-[#FED7AA] text-center">
+                        <p className="text-xs font-extrabold text-slate-800 mb-1">
+                          {chest.title} (+{chest.xpReward} XP)
+                        </p>
+                        <p className="text-[11px] text-slate-600 mb-2.5">
+                          Hoàn thành ít nhất 1 bài trong <strong>Trạm {stage.stageNumber}</strong> để
+                          mở rương kho báu này nhé!
+                        </p>
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedChestNotice(null);
+                              setActiveDrawerStage(stage);
+                            }}
+                            className="rounded-xl bg-[#FB923C] hover:bg-[#EA580C] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          >
+                            Mở Trạm {stage.stageNumber}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedChestNotice(null)}
+                            className="rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer"
+                          >
+                            Đóng
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </React.Fragment>
+            );
+          })}
+
+          {/* Mobile Finish A+ Card */}
+          <button
+            type="button"
+            onClick={() => onSelectStageNode('mock', 'mock-full')}
+            className={`relative z-10 w-full flex items-center gap-3 rounded-2xl px-4 py-3 shadow-md border-2 cursor-pointer text-left ${
+              readinessPct === 100
+                ? 'bg-gradient-to-r from-[#FB923C] via-emerald-500 to-teal-500 border-[#FED7AA] text-white'
+                : 'bg-white border-emerald-400 text-slate-800'
+            }`}
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#FB923C] to-amber-500 text-white shadow-sm">
+              <Trophy className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">
+                <Award className="w-3.5 h-3.5 shrink-0" />
+                <span>ĐÍCH ĐẾN CUỐI KỲ</span>
+              </div>
+              <div className="text-sm font-extrabold">ĐẠT A+ TIẾNG ANH CTD2</div>
+              <div className="text-[11px] text-slate-500">
+                Sẵn sàng {readinessPct}% • Vào thẳng Phòng Thi Thử 100đ
+              </div>
+            </div>
+          </button>
+        </div>
+
+        {/* Desktop (md+): Exact Winding SVG Zig-Zag Adventure Map */}
+        <div className="hidden md:block relative w-full max-w-5xl mx-auto" style={{ height: totalHeight }}>
           {/* Winding SVG Trail */}
           <svg
             viewBox={`0 0 1000 ${totalHeight}`}

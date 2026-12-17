@@ -55,8 +55,8 @@ export function TopHeaderBar({
   );
 
   return (
-    <header className="sticky top-0 z-30 w-full h-14 bg-white/94 backdrop-blur-md border-b border-emerald-100/90 shadow-2xs flex items-center">
-      <div className="max-w-[1440px] w-[96%] mx-auto flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2.5">
+    <header className="sticky top-0 z-30 w-full h-14 bg-white/94 backdrop-blur-md border-b border-emerald-100/90 shadow-2xs flex items-center overflow-x-hidden">
+      <div className="max-w-[1440px] w-[96%] mx-auto flex flex-nowrap items-center justify-between gap-1 sm:gap-2.5 min-w-0">
         {/* Brand Logo with Petite Orange Fox Mascot */}
         <button
           type="button"
@@ -94,7 +94,7 @@ export function TopHeaderBar({
                     onNavigateStage(tab.id);
                   }
                 }}
-                className={`shrink-0 inline-flex items-center gap-1 sm:gap-1.5 rounded-xl px-2 sm:px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                className={`shrink-0 inline-flex items-center gap-1 sm:gap-1.5 rounded-xl px-1.5 sm:px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                   isActive
                     ? 'text-white shadow-sm ring-1 sm:ring-2 ring-orange-100'
                     : 'text-slate-600 hover:bg-[#FFF7ED] hover:text-slate-900'

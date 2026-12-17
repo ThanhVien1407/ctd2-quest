@@ -24,8 +24,164 @@ export interface SmartTranslationResult {
   errorMessage?: string;
 }
 
+interface GeminiModelEntry {
+  name?: string;
+  supportedGenerationMethods?: string[];
+}
+
 const PRIMARY_MODEL = 'gemini-3.8-flash';
-const FALLBACK_MODEL = 'gemini-3.8-flash';
+const RETRY_DELAYS_MS = [800, 1600];
+const MODEL_CACHE_TTL_MS = 12 * 60 * 1000; // 12 minutes
+const MAX_FALLBACK_MODELS = 3;
+
+const NON_TEXT_MODEL_RE = /(?:image|tts|audio|live|embedding|aqa|robotics|vision)/i;
+
+// Module-level client memory cache for dynamically discovered fallback flash/flash-lite models
+const clientDiscoveredModelsCache = new Map<string, { models: string[]; expiresAt: number }>();
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getKeyFingerprint(apiKey: string): string {
+  return apiKey.length > 10 ? `${apiKey.slice(0, 6)}:${apiKey.slice(-4)}` : apiKey;
+}
+
+function parseModelVersion(modelName: string): { major: number; minor: number } {
+  const match = modelName.match(/gemini-(\d+)(?:\.(\d+))?/i);
+  if (!match) return { major: 0, minor: 0 };
+  return {
+    major: Number(match[1]) || 0,
+    minor: Number(match[2]) || 0,
+  };
+}
+
+function scoreDiscoveredModel(modelName: string): number {
+  const lower = modelName.toLowerCase();
+  const { major, minor } = parseModelVersion(lower);
+  let score = major * 1000 + minor * 100;
+
+  if (!lower.includes('exp') && !lower.includes('preview')) {
+    score += 20;
+  } else if (lower.includes('preview')) {
+    score += 10;
+  }
+
+  if (lower.includes('flash-lite')) {
+    score += 5;
+  } else if (lower.includes('flash')) {
+    score += 8;
+  }
+
+  // Deprioritize older/deprecated 2.0/2.5 models when newer versions exist
+  if (lower === 'gemini-2.0-flash' || lower.startsWith('gemini-2.0-')) {
+    score -= 200;
+  } else if (lower === 'gemini-2.5-flash') {
+    score -= 10;
+  }
+
+  return score;
+}
+
+export function extractGeminiResponseText(parsed: Record<string, unknown> | null): {
+  text: string;
+  finishReason?: string;
+} {
+  if (!parsed) return { text: '' };
+
+  // 1. Standard generateContent API: iterate all parts, skip thought: true
+  const candidates = parsed.candidates as
+    | Array<{
+        finishReason?: string;
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>
+    | undefined;
+
+  const firstCandidate = candidates?.[0];
+  const parts = firstCandidate?.content?.parts;
+  if (Array.isArray(parts)) {
+    const visibleParts: string[] = [];
+    for (const part of parts) {
+      if (!part || part.thought === true) continue;
+      if (typeof part.text === 'string' && part.text.length > 0) {
+        visibleParts.push(part.text);
+      }
+    }
+    const joined = visibleParts.join('').trim();
+    if (joined) {
+      return { text: joined, finishReason: firstCandidate?.finishReason };
+    }
+  }
+
+  // 2. Graceful support for Interactions API `outputs`
+  const outputs = parsed.outputs as
+    | Array<{ type?: string; text?: string; thought?: boolean; content?: string }>
+    | undefined;
+  if (Array.isArray(outputs)) {
+    const outputTexts: string[] = [];
+    for (const item of outputs) {
+      if (!item || item.thought === true || item.type === 'thought') continue;
+      if (typeof item.text === 'string' && item.text.length > 0) {
+        outputTexts.push(item.text);
+      } else if (typeof item.content === 'string' && item.content.length > 0) {
+        outputTexts.push(item.content);
+      }
+    }
+    const joined = outputTexts.join('').trim();
+    if (joined) {
+      return { text: joined, finishReason: firstCandidate?.finishReason };
+    }
+  }
+
+  return { text: '', finishReason: firstCandidate?.finishReason };
+}
+
+async function discoverClientFallbackFlashModels(apiKey: string): Promise<string[]> {
+  const cacheKey = getKeyFingerprint(apiKey);
+  const now = Date.now();
+  const cached = clientDiscoveredModelsCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.models;
+  }
+
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
+      apiKey
+    )}`;
+    const res = await fetch(url, { method: 'GET' });
+    if (!res.ok) {
+      return [];
+    }
+
+    const data = (await res.json()) as { models?: GeminiModelEntry[] };
+    const entries = Array.isArray(data?.models) ? data.models : [];
+
+    const candidates = entries
+      .filter((entry) => {
+        const methods = entry.supportedGenerationMethods;
+        if (!Array.isArray(methods) || !methods.includes('generateContent')) return false;
+        const shortName = (entry.name || '').replace(/^models\//i, '').trim();
+        if (!shortName) return false;
+        const lower = shortName.toLowerCase();
+        if (!lower.includes('flash')) return false;
+        if (NON_TEXT_MODEL_RE.test(lower)) return false;
+        return true;
+      })
+      .map((entry) => (entry.name || '').replace(/^models\//i, '').trim());
+
+    const uniqueSorted = Array.from(new Set(candidates)).sort(
+      (a, b) => scoreDiscoveredModel(b) - scoreDiscoveredModel(a)
+    );
+
+    clientDiscoveredModelsCache.set(cacheKey, {
+      models: uniqueSorted,
+      expiresAt: now + MODEL_CACHE_TTL_MS,
+    });
+    return uniqueSorted;
+  } catch {
+    return [];
+  }
+}
 
 function getClientFallbackKey(userApiKey?: string): string {
   const fromUser = userApiKey?.trim();
@@ -48,6 +204,10 @@ function buildTranslatePrompt(text: string, contextSentence?: string): string {
   ].join('\n');
 }
 
+function isFallbackEligibleStatus(status?: number): boolean {
+  return status === 503 || status === 404 || status === 429 || status === 502;
+}
+
 async function callGeminiDirectFromClient(params: {
   prompt: string;
   systemInstruction?: string;
@@ -60,16 +220,16 @@ async function callGeminiDirectFromClient(params: {
   let effectivePrompt = params.prompt;
   let generationConfig: Record<string, unknown> = {
     temperature: 0.45,
-    maxOutputTokens: 1100,
+    maxOutputTokens: 1200,
   };
 
   if (mode === 'test') {
     effectivePrompt = 'Reply with the single word: OK';
-    generationConfig = { temperature: 0, maxOutputTokens: 16 };
+    generationConfig = { temperature: 0, maxOutputTokens: 256 };
   } else if (mode === 'translate') {
     generationConfig = {
       temperature: 0.2,
-      maxOutputTokens: 260,
+      maxOutputTokens: 512,
       responseMimeType: 'application/json',
     };
   }
@@ -100,7 +260,7 @@ async function callGeminiDirectFromClient(params: {
     };
   }
 
-  const invokeModel = async (model: string): Promise<AiCallResult> => {
+  const invokeModelOnce = async (model: string): Promise<AiCallResult> => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
       apiKey
     )}`;
@@ -122,26 +282,23 @@ async function callGeminiDirectFromClient(params: {
       const errObj = data?.error as { message?: string } | undefined;
       return {
         ok: false,
+        model,
         status: res.status,
         errorMessage: errObj?.message || `Gemini REST HTTP ${res.status}`,
         attemptedRemote: true,
       };
     }
 
-    const candidates = data?.candidates as
-      | Array<{ content?: { parts?: Array<{ text?: string }> } }>
-      | undefined;
-    const text =
-      candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || '')
-        .join('')
-        .trim() || '';
+    const { text, finishReason } = extractGeminiResponseText(data);
 
     if (!text) {
       return {
         ok: false,
+        model,
         status: 502,
-        errorMessage: 'Gemini API trả về nội dung rỗng.',
+        errorMessage: finishReason
+          ? `Gemini API (${model}) trả về nội dung rỗng (finishReason: ${finishReason}).`
+          : `Gemini API (${model}) trả về nội dung rỗng.`,
         attemptedRemote: true,
       };
     }
@@ -155,11 +312,45 @@ async function callGeminiDirectFromClient(params: {
     };
   };
 
-  try {
-    let result = await invokeModel(PRIMARY_MODEL);
-    if (!result.ok && result.status === 404) {
-      result = await invokeModel(FALLBACK_MODEL);
+  const invokeModelWithRetry = async (model: string): Promise<AiCallResult> => {
+    let lastResult = await invokeModelOnce(model);
+
+    for (let retryIdx = 0; retryIdx < RETRY_DELAYS_MS.length; retryIdx += 1) {
+      if (lastResult.ok) return lastResult;
+      if (lastResult.status !== 503 && lastResult.status !== 429) {
+        return lastResult;
+      }
+      await sleep(RETRY_DELAYS_MS[retryIdx]);
+      lastResult = await invokeModelOnce(model);
     }
+
+    return lastResult;
+  };
+
+  try {
+    const triedModels = new Set<string>([PRIMARY_MODEL]);
+    let result = await invokeModelWithRetry(PRIMARY_MODEL);
+
+    if (result.ok || !isFallbackEligibleStatus(result.status)) {
+      return result;
+    }
+
+    const discovered = await discoverClientFallbackFlashModels(apiKey);
+    let fallbackAttempts = 0;
+
+    for (const candidateModel of discovered) {
+      if (triedModels.has(candidateModel)) continue;
+      if (fallbackAttempts >= MAX_FALLBACK_MODELS) break;
+
+      triedModels.add(candidateModel);
+      fallbackAttempts += 1;
+
+      result = await invokeModelWithRetry(candidateModel);
+      if (result.ok || !isFallbackEligibleStatus(result.status)) {
+        return result;
+      }
+    }
+
     return result;
   } catch (err) {
     return {

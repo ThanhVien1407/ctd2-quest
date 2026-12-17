@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Analytics } from '@vercel/analytics/react';
 import { FloatingAiTutor } from './components/global/FloatingAiTutor';
 import { SmartSelectionPopup } from './components/global/SmartSelectionPopup';
 import { StageMascotCompanion } from './components/mascot/StageMascotCompanion';
@@ -151,6 +152,7 @@ export function App() {
       {/* Global Widgets active on EVERY page */}
       <SmartSelectionPopup />
       <FloatingAiTutor />
+      <Analytics />
     </div>
   );
 }

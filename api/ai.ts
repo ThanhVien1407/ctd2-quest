@@ -30,8 +30,8 @@ interface NodeServerResponse {
   end: (chunk?: string) => void;
 }
 
-const PRIMARY_MODEL = 'gemini-2.5-flash';
-const FALLBACK_MODEL = 'gemini-2.0-flash';
+const PRIMARY_MODEL = 'gemini-3.8-flash';
+const FALLBACK_MODEL = 'gemini-3.8-flash';
 
 async function parseJsonBody(req: NodeIncomingRequest): Promise<AiRequestBody> {
   if (req.body && typeof req.body === 'object') {

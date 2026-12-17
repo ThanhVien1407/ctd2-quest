@@ -24,8 +24,8 @@ export interface SmartTranslationResult {
   errorMessage?: string;
 }
 
-const PRIMARY_MODEL = 'gemini-2.5-flash';
-const FALLBACK_MODEL = 'gemini-2.0-flash';
+const PRIMARY_MODEL = 'gemini-3.8-flash';
+const FALLBACK_MODEL = 'gemini-3.8-flash';
 
 function getClientFallbackKey(userApiKey?: string): string {
   const fromUser = userApiKey?.trim();

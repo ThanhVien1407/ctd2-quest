@@ -355,61 +355,29 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
   );
 
   return (
-    <div className="max-w-[1440px] w-[96%] mx-auto py-4 space-y-3.5 pb-16">
-      {/* Top Stage Header & Passage Switcher */}
-      <div className="rounded-3xl bg-white/95 backdrop-blur-md border border-emerald-200 shadow-sm px-4 py-3.5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <button
-              type="button"
-              onClick={onBackToRoadmap}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 text-xs font-extrabold text-emerald-800 transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Lộ trình</span>
-            </button>
+    <div className="max-w-[1440px] w-[96%] mx-auto py-1.5 space-y-1.5 pb-2 lg:pb-1.5">
+      {/* Compact Single-Bar Stage Header & Passage Switcher */}
+      <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-emerald-200 shadow-2xs px-3 py-1.5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onBackToRoadmap}
+          className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 text-xs font-extrabold text-emerald-800 transition-colors cursor-pointer shrink-0"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Lộ trình</span>
+        </button>
 
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
-                <SplitSquareHorizontal className="w-4 h-4" />
-              </span>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-sm sm:text-base font-extrabold text-slate-900">
-                    Chặng 3: Đọc Hiểu Học Thuật (Split-Screen)
-                  </h1>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                    Part 3 KTHP • Units 1, 3, 5 & Lean LMS
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-3 py-1.5 text-xs font-extrabold text-orange-800">
-              <Award className="w-3.5 h-3.5 text-[#FB923C]" />
-              <span>{completedCoreCount}/4 mốc KTHP</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                openAiTutorWithPrompt(
-                  `Tóm tắt các ý chính và từ vựng C1 quan trọng nhất của bài đọc "${activePassage.title}" (${activePassage.code}) để ôn thi KTHP CTD2.`,
-                  activePassage.paragraphs.map((p) => `[${p.id}] ${p.text}`).join('\n')
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] px-3 py-1.5 text-xs font-extrabold text-orange-800 transition-colors cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#FB923C]" />
-              <span className="hidden sm:inline">AI Tóm tắt bài</span>
-            </button>
-          </div>
+        <div className="hidden xl:flex items-center gap-1.5 shrink-0 pr-1 border-r border-slate-200">
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-600 text-white">
+            <SplitSquareHorizontal className="w-3.5 h-3.5" />
+          </span>
+          <h1 className="text-xs font-extrabold text-slate-900 whitespace-nowrap">
+            Chặng 3: Reading
+          </h1>
         </div>
 
-        {/* Passage Selector Pills: Core KTHP + Bonus LMS */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {/* Inline Scrollable Passage Selector Pills: Core KTHP + Bonus LMS */}
+        <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto py-0.5">
           {corePassages.map((p) => {
             const isSelected = p.id === activePassage.id;
             const isDone = completedNodes.includes(p.nodeId);
@@ -421,9 +389,10 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
                 key={p.id}
                 type="button"
                 onClick={() => handleSelectPassage(p)}
-                className={`inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-xs font-extrabold border shrink-0 transition-all cursor-pointer ${
+                title={`${p.code}: ${p.title}`}
+                className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-extrabold border shrink-0 transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-900/15'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
                     : isDone
                     ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:border-emerald-500'
                     : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40'
@@ -431,18 +400,20 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
               >
                 {isDone ? (
                   <CheckCircle2
-                    className={`w-3.5 h-3.5 ${isSelected ? 'text-emerald-200' : 'text-emerald-600'}`}
+                    className={`w-3 h-3 ${isSelected ? 'text-emerald-200' : 'text-emerald-600'}`}
                   />
                 ) : (
                   <BookOpen
-                    className={`w-3.5 h-3.5 ${isSelected ? 'text-emerald-100' : 'text-emerald-600'}`}
+                    className={`w-3 h-3 ${isSelected ? 'text-emerald-100' : 'text-emerald-600'}`}
                   />
                 )}
-                <span>{p.code}:</span>
-                <span className="max-w-[165px] truncate font-bold">{p.title}</span>
+                <span>{p.code}</span>
+                <span className="hidden md:inline max-w-[125px] truncate font-bold opacity-95">
+                  • {p.title}
+                </span>
                 {doneModesCount > 0 && (
                   <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                    className={`rounded-full px-1.5 text-[10px] ${
                       isSelected ? 'bg-white/20 text-white' : 'bg-emerald-200/80 text-emerald-900'
                     }`}
                   >
@@ -453,7 +424,7 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
             );
           })}
 
-          <span className="h-5 w-px bg-slate-200 mx-1 shrink-0" />
+          <span className="h-4 w-px bg-slate-200 mx-0.5 shrink-0" />
 
           {bonusPassages.map((p) => {
             const isSelected = p.id === activePassage.id;
@@ -465,20 +436,21 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
                 key={p.id}
                 type="button"
                 onClick={() => handleSelectPassage(p)}
-                className={`inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-xs font-bold border shrink-0 transition-all cursor-pointer ${
+                title={`${p.code}: ${p.title}`}
+                className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold border shrink-0 transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                    ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
                     : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-teal-300 hover:bg-teal-50/40'
                 }`}
               >
                 <FileCheck2
-                  className={`w-3.5 h-3.5 ${isSelected ? 'text-teal-100' : 'text-teal-600'}`}
+                  className={`w-3 h-3 ${isSelected ? 'text-teal-100' : 'text-teal-600'}`}
                 />
-                <span className="font-extrabold">{p.code}:</span>
-                <span className="max-w-[145px] truncate">{p.title}</span>
+                <span className="font-extrabold">{p.code}</span>
+                <span className="hidden md:inline max-w-[110px] truncate">• {p.title}</span>
                 {doneModesCount > 0 && (
                   <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${
+                    className={`rounded-full px-1.5 text-[10px] font-extrabold ${
                       isSelected ? 'bg-white/20 text-white' : 'bg-teal-100 text-teal-800'
                     }`}
                   >
@@ -489,16 +461,41 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
             );
           })}
         </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div
+            title="Số mốc đọc hiểu trọng tâm KTHP đã hoàn thành"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-2.5 py-1 text-[11px] font-extrabold text-orange-800"
+          >
+            <Award className="w-3.5 h-3.5 text-[#FB923C]" />
+            <span>{completedCoreCount}/4</span>
+            <span className="hidden sm:inline">KTHP</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              openAiTutorWithPrompt(
+                `Tóm tắt các ý chính và từ vựng C1 quan trọng nhất của bài đọc "${activePassage.title}" (${activePassage.code}) để ôn thi KTHP CTD2.`,
+                activePassage.paragraphs.map((p) => `[${p.id}] ${p.text}`).join('\n')
+              )
+            }
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] px-2.5 py-1 text-[11px] font-extrabold text-orange-800 transition-colors cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#FB923C]" />
+            <span className="hidden sm:inline">AI Tóm tắt</span>
+          </button>
+        </div>
       </div>
 
       {/* Mobile Pane Switcher (< lg screens) */}
-      <div className="grid grid-cols-2 gap-2 lg:hidden">
+      <div className="grid grid-cols-2 gap-1.5 lg:hidden">
         <button
           type="button"
           onClick={() => setMobilePane('reader')}
-          className={`rounded-2xl py-2.5 text-xs font-extrabold border transition-all cursor-pointer ${
+          className={`rounded-xl py-2 text-xs font-extrabold border transition-all cursor-pointer ${
             mobilePane === 'reader'
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+              ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
               : 'bg-white text-slate-700 border-emerald-200'
           }`}
         >
@@ -507,9 +504,9 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
         <button
           type="button"
           onClick={() => setMobilePane('questions')}
-          className={`rounded-2xl py-2.5 text-xs font-extrabold border transition-all cursor-pointer ${
+          className={`rounded-xl py-2 text-xs font-extrabold border transition-all cursor-pointer ${
             mobilePane === 'questions'
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+              ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
               : 'bg-white text-slate-700 border-emerald-200'
           }`}
         >
@@ -518,7 +515,7 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
       </div>
 
       {/* Split-Screen Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         <div
           className={`lg:col-span-6 ${
             mobilePane === 'reader' ? 'block' : 'hidden lg:block'

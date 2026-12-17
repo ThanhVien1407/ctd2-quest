@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -47,6 +47,7 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
   const [practiceMode, setPracticeMode] = useState<PracticeMode>('notes');
   const [unlockedTracks, setUnlockedTracks] = useState<Record<string, boolean>>({});
   const [segmentRequest, setSegmentRequest] = useState<SegmentPlayRequest | null>(null);
+  const [replayRequest, setReplayRequest] = useState<number>(0);
   const [splitWorkspace, setSplitWorkspace] = useState<boolean>(false);
 
   useEffect(() => {
@@ -86,9 +87,9 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
     onMascotMood?.(mood, msg);
   };
 
-  const unlockCurrentTranscript = () => {
+  const unlockCurrentTranscript = useCallback(() => {
     setUnlockedTracks((prev) => ({ ...prev, [activeTrack.id]: true }));
-  };
+  }, [activeTrack.id]);
 
   const handleModeCompleted = (scorePct: number, earnedXp: number, label: string) => {
     addXp(earnedXp, `${label} • Track ${activeTrack.trackNumber}`);
@@ -104,32 +105,36 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
     if (scorePct >= 80) {
       notifyMascot(
         'celebrate',
-        `Tuyệt đỉnh! Đạt ${scorePct}% bài nghe Track ${activeTrack.trackNumber} (+${earnedXp} XP). Đã mở khóa Transcript song ngữ!`
+        `Tuyệt đỉnh! Đạt ${scorePct}% bài nghe Track ${activeTrack.trackNumber} (+${earnedXp} XP).`
       );
     } else {
       notifyMascot(
         'encourage',
-        `Bạn đạt ${scorePct}% (+${earnedXp} XP). Hãy đối chiếu từ khóa được tô sáng trong Transcript song ngữ bên dưới nhé!`
+        `Bạn đạt ${scorePct}% (+${earnedXp} XP). Đối chiếu ngay Transcript song ngữ bên dưới nhé!`
       );
     }
   };
 
-  const handlePlaySegment = (startSec: number, endSec?: number) => {
+  const handlePlaySegment = useCallback((startSec: number, endSec?: number) => {
     setSegmentRequest({
       requestId: Date.now() + Math.random(),
       startSec,
       endSec,
     });
-  };
+  }, []);
+
+  const handleReplayTrackAudio = useCallback(() => {
+    setReplayRequest((n) => n + 1);
+  }, []);
 
   const isTranscriptUnlocked = !!unlockedTracks[activeTrack.id];
 
   const filterTabs: Array<{ id: UnitFilter; label: string; nodeId?: string }> = [
-    { id: 'all', label: 'Tất cả (Tracks 1–7)' },
-    { id: 'u2', label: 'Unit 2: HCI (T1–T3)', nodeId: 'listen-u2' },
-    { id: 'u4', label: 'Unit 4: Architecture (T4–T5)', nodeId: 'listen-u4' },
-    { id: 'u6', label: 'Unit 6: Project Mgmt (T6–T7)', nodeId: 'listen-u6' },
-    { id: 'lms', label: 'LMS & Extra Practice', nodeId: 'listen-lms' },
+    { id: 'all', label: 'Tất cả (T1–T7)' },
+    { id: 'u2', label: 'Unit 2: HCI', nodeId: 'listen-u2' },
+    { id: 'u4', label: 'Unit 4: Architecture', nodeId: 'listen-u4' },
+    { id: 'u6', label: 'Unit 6: Project Mgmt', nodeId: 'listen-u6' },
+    { id: 'lms', label: 'LMS & Extra', nodeId: 'listen-lms' },
   ];
 
   const modeTabs: Array<{
@@ -146,59 +151,44 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
     },
     {
       id: 'dictation',
-      label: 'Nghe chép chính tả',
-      sub: `${activeTrack.dictationSentences.length} câu trọng tâm`,
+      label: 'Chép chính tả',
+      sub: `${activeTrack.dictationSentences.length} câu`,
       icon: <Keyboard className="w-4 h-4" />,
     },
     {
       id: 'mcq',
       label: 'Trắc nghiệm MCQ',
-      sub: `${activeTrack.mcqs.length} câu hỏi`,
+      sub: `${activeTrack.mcqs.length} câu`,
       icon: <ListChecks className="w-4 h-4" />,
     },
   ];
 
   return (
-    <div className="max-w-[1440px] w-[96%] mx-auto py-5 pb-20 space-y-5">
-      {/* Stage Top Header */}
-      <div className="rounded-3xl bg-gradient-to-r from-sky-600 via-sky-500 to-emerald-500 p-5 sm:p-6 text-white shadow-lg shadow-sky-900/10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={onBackToRoadmap}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-xs transition-all cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Lộ trình</span>
-              </button>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 text-xs font-extrabold">
-                <Headphones className="w-3.5 h-3.5" />
-                CHẶNG 2 • LISTENING (PART 1 KTHP)
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              Luyện Nghe Chuyên Ngành CTD2 (Units 2, 4, 6 &amp; LMS)
-            </h1>
-            <p className="text-xs sm:text-sm text-sky-50/95 max-w-4xl">
-              Trọn bộ 7 Audio Tracks gốc trên LMS UEH + Mini-Lectures giáo trình: Tua nhanh ±5s, lặp đoạn A–B, cảnh báo số từ thời gian thực và Transcript song ngữ tô sáng từ khóa đáp án.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 bg-orange-50/95 text-orange-950 rounded-2xl px-4 py-2.5 border border-orange-200 shadow-sm">
-            <Sparkles className="w-5 h-5 text-orange-500 shrink-0" />
-            <div className="text-xs">
-              <div className="font-extrabold text-orange-900">Trọng tâm đề thi cuối kỳ</div>
-              <div className="text-orange-700 font-semibold">Transcripts &amp; Audio: Units 2, 4, 6</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Unit / LMS Filter Pills & Wide Workspace Split Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="max-w-[1440px] w-[96%] mx-auto py-3.5 pb-16 space-y-3.5">
+      {/* Compact Stage Toolbar + Unit Filters */}
+      <div className="rounded-2xl bg-white/95 border border-emerald-200/80 px-3.5 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onBackToRoadmap}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 transition-all cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Lộ trình</span>
+          </button>
+
+          <div className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 border border-sky-200 px-2.5 py-1 text-xs font-extrabold text-sky-800">
+            <Headphones className="w-3.5 h-3.5 text-sky-600" />
+            <span>Chặng 2: Listening</span>
+          </div>
+
+          <span className="hidden lg:inline-flex items-center gap-1 rounded-xl bg-orange-50 border border-orange-200 px-2.5 py-1 text-[11px] font-bold text-orange-800">
+            <Sparkles className="w-3 h-3 text-orange-500" />
+            Trọng tâm KTHP: Units 2, 4, 6
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
           {filterTabs.map((tab) => {
             const active = filter === tab.id;
             const isNodeDone = tab.nodeId ? completedNodes.includes(tab.nodeId) : false;
@@ -207,10 +197,10 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold border transition-all cursor-pointer ${
                   active
-                    ? 'bg-sky-600 text-white border-sky-600 shadow-sm shadow-sky-600/25'
-                    : 'bg-white text-slate-700 border-emerald-200/80 hover:border-orange-300 hover:text-sky-700'
+                    ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-orange-300 hover:text-sky-700'
                 }`}
               >
                 <span>{tab.label}</span>
@@ -222,25 +212,29 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
               </button>
             );
           })}
-        </div>
 
-        <button
-          type="button"
-          onClick={() => setSplitWorkspace((v) => !v)}
-          className={`hidden xl:inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold border transition-all cursor-pointer ${
-            splitWorkspace
-              ? 'bg-orange-50 text-orange-800 border-orange-300 shadow-xs'
-              : 'bg-white text-slate-600 border-emerald-200/80 hover:border-sky-300'
-          }`}
-          title="Chuyển đổi bố cục màn hình rộng 1440px: Xếp dọc hoặc Chia 2 cột Bài tập & Transcript"
-        >
-          {splitWorkspace ? <Columns2 className="w-3.5 h-3.5 text-orange-500" /> : <Rows3 className="w-3.5 h-3.5 text-sky-600" />}
-          <span>{splitWorkspace ? 'Bố cục: Chia 2 cột (Bài tập | Transcript)' : 'Bố cục: Mở rộng toàn màn hình'}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setSplitWorkspace((v) => !v)}
+            className={`hidden xl:inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold border transition-all cursor-pointer ${
+              splitWorkspace
+                ? 'bg-orange-50 text-orange-800 border-orange-300 shadow-xs'
+                : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300'
+            }`}
+            title="Chuyển đổi bố cục màn hình rộng 1440px: Xếp dọc hoặc Chia 2 cột Bài tập & Transcript"
+          >
+            {splitWorkspace ? (
+              <Columns2 className="w-3.5 h-3.5 text-orange-500" />
+            ) : (
+              <Rows3 className="w-3.5 h-3.5 text-sky-600" />
+            )}
+            <span>{splitWorkspace ? '2 Cột' : 'Rộng'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Track Selector Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+      {/* Compact Track Selector Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-2">
         {filteredTracks.map((track) => {
           const selected = track.id === activeTrack.id;
           const unlocked = !!unlockedTracks[track.id];
@@ -249,66 +243,48 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
               key={track.id}
               type="button"
               onClick={() => setActiveTrackId(track.id)}
-              className={`text-left rounded-2xl p-3.5 border-2 transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+              className={`text-left rounded-2xl px-3 py-2.5 border-2 transition-all cursor-pointer flex flex-col justify-between gap-1 ${
                 selected
-                  ? 'bg-sky-50/90 border-sky-500 shadow-md shadow-sky-500/10 ring-2 ring-sky-200/70'
-                  : 'bg-white border-emerald-100 hover:border-sky-300 shadow-xs'
+                  ? 'bg-sky-50/90 border-sky-500 shadow-xs ring-2 ring-sky-200/70'
+                  : 'bg-white border-emerald-100 hover:border-sky-300'
               }`}
             >
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
-                      selected ? 'bg-sky-600 text-white' : 'bg-sky-100 text-sky-800'
-                    }`}
-                  >
-                    Track {track.trackNumber} • Unit {track.unit}
-                  </span>
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                    selected ? 'bg-sky-600 text-white' : 'bg-sky-100 text-sky-800'
+                  }`}
+                >
+                  Track {track.trackNumber} • U{track.unit}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {unlocked && (
+                    <span title="Đã mở khóa Transcript" className="text-emerald-600">
+                      <FileText className="w-3.5 h-3.5" />
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-slate-500">
                     <Clock className="w-3 h-3 text-sky-500" />
                     {track.duration}
                   </span>
                 </div>
-                <div className="text-sm font-extrabold text-slate-900 line-clamp-2 leading-snug">
-                  {track.title.replace(/^Track \d+:\s*/, '')}
-                </div>
-                <div className="text-xs text-slate-500 line-clamp-1">{track.titleVi}</div>
               </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] font-bold">
-                <span className="text-sky-700">
-                  {track.noteExercises.length > 1
-                    ? `${track.noteExercises.length} bài Note + LMS Extra`
-                    : 'Core LMS + Dictation + MCQ'}
-                </span>
-                {unlocked && (
-                  <span className="text-emerald-600 inline-flex items-center gap-0.5">
-                    <FileText className="w-3 h-3" /> Transcript mở
-                  </span>
-                )}
+              <div className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                {track.title.replace(/^Track \d+:\s*/, '')}
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Active Track Summary & Custom Aesthetic Audio Player */}
+      {/* Active Track Workspace */}
       <motion.div
         key={activeTrack.id}
-        initial={{ opacity: 0, y: 6 }}
+        initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
-        className="space-y-4"
+        transition={{ duration: 0.16 }}
+        className="space-y-3.5"
       >
-        <div className="rounded-2xl bg-white/90 border border-sky-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-sky-600">
-              {activeTrack.topicTag}
-            </span>
-            <p className="text-xs sm:text-sm text-slate-700 mt-0.5">{activeTrack.summaryVi}</p>
-          </div>
-        </div>
-
         <div className="sticky top-16 z-20">
           <CustomAudioPlayer
             audioUrl={activeTrack.audioUrl}
@@ -316,48 +292,51 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
             title={activeTrack.title}
             durationHint={activeTrack.duration}
             segmentRequest={segmentRequest}
+            replayRequest={replayRequest}
           />
         </div>
 
-        {/* 3 Practice Mode Switcher */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {modeTabs.map((tab) => {
-            const active = practiceMode === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setPracticeMode(tab.id)}
-                className={`flex items-center gap-3 rounded-2xl px-4 py-3 border-2 text-left transition-all cursor-pointer ${
-                  active
-                    ? 'bg-sky-600 text-white border-sky-600 shadow-md shadow-sky-600/20'
-                    : 'bg-white text-slate-800 border-emerald-100 hover:border-orange-300'
-                }`}
-              >
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                    active ? 'bg-white/20 text-white' : 'bg-orange-50 text-orange-600 border border-orange-200/70'
+        {/* Compact 3 Practice Mode Switcher + Topic Summary */}
+        <div className="rounded-2xl bg-white border border-emerald-100 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {modeTabs.map((tab) => {
+              const active = practiceMode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setPracticeMode(tab.id)}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-extrabold border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-orange-300'
                   }`}
                 >
                   {tab.icon}
-                </div>
-                <div>
-                  <div className="text-sm font-extrabold">{tab.label}</div>
-                  <div className={`text-xs ${active ? 'text-sky-100' : 'text-slate-500'}`}>
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] ${
+                      active ? 'bg-white/20 text-white' : 'bg-white text-slate-500'
+                    }`}
+                  >
                     {tab.sub}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="text-xs text-slate-500 truncate max-w-xl hidden lg:inline">
+            <strong className="text-sky-700">{activeTrack.topicTag}:</strong> {activeTrack.titleVi}
+          </span>
         </div>
 
         {/* Active Practice Mode Content + Unlockable Bilingual EN-VI Transcript */}
         <div
           className={
             splitWorkspace
-              ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start'
-              : 'space-y-5'
+              ? 'grid grid-cols-1 xl:grid-cols-12 gap-4 items-start'
+              : 'space-y-4'
           }
         >
           <div className={splitWorkspace ? 'xl:col-span-7' : ''}>
@@ -366,6 +345,7 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
                 unit={activeTrack.unit}
                 exercises={activeTrack.noteExercises}
                 preferExtraFirst={filter === 'lms'}
+                onReplayTrackAudio={handleReplayTrackAudio}
                 onRecordMistake={(m) =>
                   recordMistake({
                     stage: 'listening',
@@ -398,6 +378,7 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
               <MultipleChoiceMode
                 unit={activeTrack.unit}
                 mcqs={activeTrack.mcqs}
+                onReplayTrackAudio={handleReplayTrackAudio}
                 onRecordMistake={(m) =>
                   recordMistake({
                     stage: 'listening',

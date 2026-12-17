@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Award,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CornerDownLeft,
   HelpCircle,
+  LayoutGrid,
   RotateCcw,
-  ShieldCheck,
   Sparkles,
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
+import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
 import type { MascotMood } from '../../../types/app';
 import {
   WRITING_QUIZ_DECKS,
@@ -22,6 +25,7 @@ import {
 } from '../../../data/writingData';
 
 const QUIZ_STORAGE_KEY = 'ctd2_writing_quizzes_v1';
+const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
 interface QuestionAttempt {
   graded: boolean;
@@ -33,9 +37,10 @@ interface QuestionAttempt {
 
 interface WritingQuizModeProps {
   onNotifyMascot?: (mood: MascotMood, message?: string) => void;
+  onProgressChange?: (pct: number, label: string) => void;
 }
 
-export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
+export function WritingQuizMode({ onNotifyMascot, onProgressChange }: WritingQuizModeProps) {
   const {
     addXp,
     completeNode,
@@ -47,6 +52,7 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
 
   const [activeDeckId, setActiveDeckId] = useState<WritingQuizDeck['id']>('hedging-lms');
   const [currentIdx, setCurrentIdx] = useState<number>(0);
+  const [showJumpPopover, setShowJumpPopover] = useState<boolean>(false);
 
   const [attempts, setAttempts] = useState<Record<string, QuestionAttempt>>(() => {
     if (typeof window === 'undefined') return {};
@@ -58,9 +64,11 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
     }
   });
 
-  // Draft selections before grading for multi-select and matching
+  // Draft selections & keyboard arrow focus before 1st Enter / Check
+  const [draftSingle, setDraftSingle] = useState<number | null>(null);
   const [draftMulti, setDraftMulti] = useState<number[]>([]);
   const [draftMatching, setDraftMatching] = useState<Record<number, string>>({});
+  const [focusedOptionIndex, setFocusedOptionIndex] = useState<number | null>(null);
 
   useEffect(() => {
     try {
@@ -70,10 +78,13 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
     }
   }, [attempts]);
 
-  const notify = (mood: MascotMood, msg: string) => {
-    setMascot(mood, msg);
-    onNotifyMascot?.(mood, msg);
-  };
+  const notify = useCallback(
+    (mood: MascotMood, msg: string) => {
+      setMascot(mood, msg);
+      onNotifyMascot?.(mood, msg);
+    },
+    [setMascot, onNotifyMascot]
+  );
 
   const activeDeck = useMemo(
     () => WRITING_QUIZ_DECKS.find((d) => d.id === activeDeckId) || WRITING_QUIZ_DECKS[0],
@@ -90,16 +101,18 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
   const currentAttempt = attempts[question.id];
 
   useEffect(() => {
+    setFocusedOptionIndex(null);
     if (currentAttempt) {
+      setDraftSingle(currentAttempt.singlePick ?? null);
       setDraftMulti(currentAttempt.multiPicks ?? []);
       setDraftMatching(currentAttempt.matchingPicks ?? {});
     } else {
+      setDraftSingle(null);
       setDraftMulti([]);
       setDraftMatching({});
     }
   }, [question.id, currentAttempt]);
 
-  // Deterministic shuffled right-side choices for matching question
   const matchingChoices = useMemo(() => {
     if (question.type !== 'matching' || !question.matchingPairs) return [];
     return [...question.matchingPairs.map((p) => p.right)].sort((a, b) => a.localeCompare(b));
@@ -123,62 +136,103 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
     return map;
   }, [attempts]);
 
-  const checkMilestoneCompletion = (nextAttempts: Record<string, QuestionAttempt>) => {
-    const totalCorrect = Object.values(nextAttempts).filter((a) => a.graded && a.isCorrect).length;
-    const deckQs = WRITING_QUIZ_QUESTIONS.filter((q) => q.deckId === activeDeck.id);
-    const allDeckAnswered = deckQs.every((q) => nextAttempts[q.id]?.graded);
-    if ((allDeckAnswered || totalCorrect >= 15) && !completedNodes.includes('write-hedging')) {
-      completeNode('write-hedging', activeDeck.xpReward);
-    }
+  const activeStat = deckStats[activeDeck.id] || {
+    answered: 0,
+    correct: 0,
+    total: deckQuestions.length,
   };
 
-  const handleGradeSingle = (optionIdx: number) => {
-    if (currentAttempt?.graded) return;
-    const isCorrect = optionIdx === question.correctIndex;
-    const nextAttempt: QuestionAttempt = {
-      graded: true,
-      isCorrect,
-      singlePick: optionIdx,
-    };
-    const nextMap = { ...attempts, [question.id]: nextAttempt };
-    setAttempts(nextMap);
+  const progressPct =
+    activeStat.total > 0 ? Math.round((activeStat.answered / activeStat.total) * 100) : 0;
 
-    if (isCorrect) {
-      addXp(10, `Đúng ${question.numberLabel} (${activeDeck.title})`);
-    } else {
-      const opts = question.options ?? [];
-      recordMistake({
-        stage: 'writing',
-        unit: question.unit,
-        questionType:
-          question.type === 'true-false' ? 'Writing & Hedging True/False' : 'Writing & Hedging MCQ',
-        prompt: question.prompt,
-        options: opts,
-        userAnswer: opts[optionIdx] ?? String(optionIdx),
-        correctAnswer: opts[question.correctIndex ?? 0] ?? '',
-        explanation: question.explanationVi,
+  useEffect(() => {
+    onProgressChange?.(
+      progressPct,
+      `${activeStat.correct}/${activeStat.total} đúng`
+    );
+  }, [progressPct, activeStat.correct, activeStat.total, onProgressChange]);
+
+  const checkMilestoneCompletion = useCallback(
+    (nextAttempts: Record<string, QuestionAttempt>) => {
+      const totalCorrect = Object.values(nextAttempts).filter((a) => a.graded && a.isCorrect).length;
+      const deckQs = WRITING_QUIZ_QUESTIONS.filter((q) => q.deckId === activeDeck.id);
+      const allDeckAnswered = deckQs.every((q) => nextAttempts[q.id]?.graded);
+      if ((allDeckAnswered || totalCorrect >= 15) && !completedNodes.includes('write-hedging')) {
+        completeNode('write-hedging', activeDeck.xpReward);
+      }
+    },
+    [activeDeck.id, activeDeck.xpReward, completeNode, completedNodes]
+  );
+
+  const handleCheckSingle = useCallback(
+    (explicitIdx?: number) => {
+      if (currentAttempt?.graded) return;
+      const pickedIdx = explicitIdx !== undefined ? explicitIdx : draftSingle;
+      if (pickedIdx === null || pickedIdx === undefined) {
+        notify('think', 'Hãy chọn 1 đáp án (phím A–D / 1–4 hoặc mũi tên) trước khi nhấn Enter nhé!');
+        return;
+      }
+
+      const isCorrect = pickedIdx === question.correctIndex;
+      const nextAttempt: QuestionAttempt = {
+        graded: true,
+        isCorrect,
+        singlePick: pickedIdx,
+      };
+      const nextMap = { ...attempts, [question.id]: nextAttempt };
+      setAttempts(nextMap);
+
+      if (isCorrect) {
+        addXp(10, `Đúng ${question.numberLabel} (${activeDeck.title})`);
+      } else {
+        const opts = question.options ?? [];
+        recordMistake({
+          stage: 'writing',
+          unit: question.unit,
+          questionType:
+            question.type === 'true-false' ? 'Writing & Hedging True/False' : 'Writing & Hedging MCQ',
+          prompt: question.prompt,
+          options: opts,
+          userAnswer: opts[pickedIdx] ?? String(pickedIdx),
+          correctAnswer: opts[question.correctIndex ?? 0] ?? '',
+          explanation: question.explanationVi,
+        });
+        notify('encourage', 'Chưa chính xác! Đã lưu vào Ngân hàng lỗi sai để ôn lại.');
+      }
+
+      checkMilestoneCompletion(nextMap);
+    },
+    [
+      activeDeck.title,
+      addXp,
+      attempts,
+      checkMilestoneCompletion,
+      currentAttempt?.graded,
+      draftSingle,
+      notify,
+      question,
+      recordMistake,
+    ]
+  );
+
+  const handleToggleMulti = useCallback(
+    (optionIdx: number) => {
+      if (currentAttempt?.graded) return;
+      const maxPick = question.selectCount ?? 3;
+      setDraftMulti((prev) => {
+        if (prev.includes(optionIdx)) {
+          return prev.filter((i) => i !== optionIdx);
+        }
+        if (prev.length >= maxPick) {
+          return [...prev.slice(1), optionIdx];
+        }
+        return [...prev, optionIdx];
       });
-      notify('encourage', 'Chưa chính xác! Đã lưu vào Ngân hàng lỗi sai để bạn ôn lại sau nhé.');
-    }
+    },
+    [currentAttempt?.graded, question.selectCount]
+  );
 
-    checkMilestoneCompletion(nextMap);
-  };
-
-  const handleToggleMulti = (optionIdx: number) => {
-    if (currentAttempt?.graded) return;
-    const maxPick = question.selectCount ?? 3;
-    setDraftMulti((prev) => {
-      if (prev.includes(optionIdx)) {
-        return prev.filter((i) => i !== optionIdx);
-      }
-      if (prev.length >= maxPick) {
-        return [...prev.slice(1), optionIdx];
-      }
-      return [...prev, optionIdx];
-    });
-  };
-
-  const handleGradeMulti = () => {
+  const handleGradeMulti = useCallback(() => {
     if (currentAttempt?.graded) return;
     const expected = [...(question.correctIndices ?? [])].sort((a, b) => a - b);
     const picked = [...draftMulti].sort((a, b) => a - b);
@@ -215,9 +269,18 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
     }
 
     checkMilestoneCompletion(nextMap);
-  };
+  }, [
+    addXp,
+    attempts,
+    checkMilestoneCompletion,
+    currentAttempt?.graded,
+    draftMulti,
+    notify,
+    question,
+    recordMistake,
+  ]);
 
-  const handleGradeMatching = () => {
+  const handleGradeMatching = useCallback(() => {
     if (currentAttempt?.graded || !question.matchingPairs) return;
     const pairs = question.matchingPairs;
     const answeredCount = Object.keys(draftMatching).filter((k) => Boolean(draftMatching[Number(k)])).length;
@@ -249,11 +312,132 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
         correctAnswer: pairs.map((p) => `${p.left} → ${p.right}`).join(' ; '),
         explanation: question.explanationVi,
       });
-      notify('encourage', 'Có cặp chức năng Hedging bị nhầm. Đối chiếu đáp án xanh bên dưới nhé!');
+      notify('encourage', 'Có cặp chức năng Hedging bị nhầm. Đối chiếu đáp án xanh nhé!');
     }
 
     checkMilestoneCompletion(nextMap);
-  };
+  }, [
+    addXp,
+    attempts,
+    checkMilestoneCompletion,
+    currentAttempt?.graded,
+    draftMatching,
+    notify,
+    question,
+    recordMistake,
+  ]);
+
+  const goPrev = useCallback(() => {
+    setShowJumpPopover(false);
+    setFocusedOptionIndex(null);
+    setCurrentIdx((i) => Math.max(0, i - 1));
+  }, []);
+
+  const goNext = useCallback(() => {
+    setShowJumpPopover(false);
+    setFocusedOptionIndex(null);
+    setCurrentIdx((i) => Math.min(deckQuestions.length - 1, i + 1));
+  }, [deckQuestions.length]);
+
+  // Support key '5' / 'KeyE' specifically for 5-option multi-select questions (Hedging Q5-Q9)
+  useEffect(() => {
+    if (question.type !== 'multi') return;
+    const onKey5 = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        (active.tagName === 'TEXTAREA' ||
+          active.tagName === 'INPUT' ||
+          active.tagName === 'SELECT' ||
+          active.isContentEditable ||
+          active.closest('[data-ai-tutor-drawer="true"]') ||
+          active.closest('[data-ignore-shortcuts="true"]'))
+      ) {
+        return;
+      }
+      const isFifthKey =
+        e.code === 'KeyE' ||
+        (!e.shiftKey && (e.key === '5' || e.code === 'Digit5' || e.code === 'Numpad5'));
+      if (isFifthKey && (question.options?.length ?? 0) >= 5 && !currentAttempt?.graded) {
+        e.preventDefault();
+        setFocusedOptionIndex(4);
+        handleToggleMulti(4);
+      }
+    };
+    window.addEventListener('keydown', onKey5);
+    return () => window.removeEventListener('keydown', onKey5);
+  }, [question, currentAttempt?.graded, handleToggleMulti]);
+
+  const isGraded = Boolean(currentAttempt?.graded);
+  const isMatchingQuestion = question.type === 'matching';
+  const currentOptionCount = question.options?.length ?? 0;
+  const is2x2Grid = currentOptionCount >= 3;
+
+  // Global Study Shortcuts: 4-arrow option focus, A-D / 1-4 select, Enter/Space confirm -> 2nd Enter advance
+  useStudyShortcuts({
+    enabled: true,
+    optionNavigation: {
+      count: currentOptionCount,
+      layout: is2x2Grid ? 'grid-2x2' : 'list',
+      focusedIndex: focusedOptionIndex,
+      onFocusChange: setFocusedOptionIndex,
+      locked: isGraded || isMatchingQuestion,
+    },
+    onSelectOption: (index) => {
+      if (isGraded) return;
+      if (index < 0 || index >= currentOptionCount) return;
+      setFocusedOptionIndex(index);
+      if (question.type === 'single' || question.type === 'true-false') {
+        setDraftSingle(index);
+      } else if (question.type === 'multi') {
+        handleToggleMulti(index);
+      }
+    },
+    onSpace: () => {
+      if (isGraded || isMatchingQuestion) return;
+      if (focusedOptionIndex === null || focusedOptionIndex >= currentOptionCount) return;
+      if (question.type === 'single' || question.type === 'true-false') {
+        if (draftSingle !== focusedOptionIndex) {
+          setDraftSingle(focusedOptionIndex);
+        } else {
+          handleCheckSingle(focusedOptionIndex);
+        }
+      } else if (question.type === 'multi') {
+        handleToggleMulti(focusedOptionIndex);
+      }
+    },
+    onEnter: () => {
+      if (isGraded) {
+        if (safeIdx < deckQuestions.length - 1) {
+          goNext();
+        }
+        return;
+      }
+      if (question.type === 'single' || question.type === 'true-false') {
+        const targetIdx = focusedOptionIndex !== null ? focusedOptionIndex : draftSingle;
+        if (targetIdx !== null) {
+          setDraftSingle(targetIdx);
+          handleCheckSingle(targetIdx);
+        } else {
+          handleCheckSingle();
+        }
+      } else if (question.type === 'multi') {
+        const needed = question.selectCount ?? 3;
+        if (draftMulti.length >= needed) {
+          handleGradeMulti();
+        } else if (focusedOptionIndex !== null && focusedOptionIndex < currentOptionCount) {
+          handleToggleMulti(focusedOptionIndex);
+        } else {
+          handleGradeMulti();
+        }
+      } else if (question.type === 'matching') {
+        handleGradeMatching();
+      }
+    },
+    onPrev: goPrev,
+    onNext: goNext,
+  });
 
   const handleResetDeck = () => {
     setAttempts((prev) => {
@@ -264,9 +448,12 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
       return copy;
     });
     setCurrentIdx(0);
+    setFocusedOptionIndex(null);
+    setDraftSingle(null);
     setDraftMulti([]);
     setDraftMatching({});
-    notify('cheer', `Đã làm mới bộ đề "${activeDeck.title}" để bạn luyện lại!`);
+    setShowJumpPopover(false);
+    notify('cheer', `Đã làm mới bộ đề "${activeDeck.title}"!`);
   };
 
   const handleRetryCurrent = () => {
@@ -275,6 +462,8 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
       delete copy[question.id];
       return copy;
     });
+    setFocusedOptionIndex(null);
+    setDraftSingle(null);
     setDraftMulti([]);
     setDraftMatching({});
   };
@@ -292,198 +481,254 @@ export function WritingQuizMode({ onNotifyMascot }: WritingQuizModeProps) {
 Câu hỏi: ${question.prompt}
 ${optsText}
 
-Giải thích ngắn gọn tại sao đáp án đúng là tối ưu theo văn phong học thuật C1 và tại sao các phương án nhiễu lại sai (ví dụ: quá tuyệt đối, sai cấu trúc bài luận...).`;
+Giải thích ngắn gọn tại sao đáp án đúng là tối ưu theo văn phong học thuật C1 và tại sao các phương án nhiễu lại sai.`;
 
     openAiTutorWithPrompt(promptForAi);
   };
 
-  const activeStat = deckStats[activeDeck.id] || { answered: 0, correct: 0, total: deckQuestions.length };
+  const canCheckNow =
+    !currentAttempt?.graded &&
+    ((question.type === 'single' || question.type === 'true-false')
+      ? draftSingle !== null
+      : question.type === 'multi'
+      ? draftMulti.length === (question.selectCount ?? 3)
+      : Object.keys(draftMatching).filter((k) => Boolean(draftMatching[Number(k)])).length ===
+        (question.matchingPairs?.length ?? 0));
 
   return (
-    <div className="space-y-5">
-      {/* Deck Selector Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        {WRITING_QUIZ_DECKS.map((deck) => {
-          const st = deckStats[deck.id] || { answered: 0, correct: 0, total: deck.questionCount };
-          const isSelected = deck.id === activeDeck.id;
-          const pct = st.total > 0 ? Math.round((st.answered / st.total) * 100) : 0;
-          return (
-            <button
-              key={deck.id}
-              type="button"
-              onClick={() => {
-                setActiveDeckId(deck.id);
-                setCurrentIdx(0);
-              }}
-              className={`text-left rounded-2xl p-4 border transition-all cursor-pointer ${
-                isSelected
-                  ? 'bg-white border-amber-400 ring-2 ring-amber-200 shadow-sm'
-                  : 'bg-white/90 border-slate-200 hover:border-amber-300'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span
-                  className={`rounded-lg px-2 py-0.5 text-[10px] font-bold ${
-                    isSelected
-                      ? 'bg-amber-500 text-white'
-                      : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  }`}
-                >
-                  {deck.sourceBadge}
-                </span>
-                <span className="text-xs font-bold text-slate-600">
-                  {st.correct}/{st.total} đúng
-                </span>
-              </div>
-              <h3 className="text-sm font-bold text-slate-800 mb-1">{deck.title}</h3>
-              <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2 mb-3">
-                {deck.subtitle}
-              </p>
-              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </button>
-          );
-        })}
-      </div>
+    <div className="space-y-2.5">
+      {/* Compact Single-Row Quiz Deck & Jump Sub-Toolbar */}
+      <div className="relative rounded-2xl bg-white border border-slate-200/90 px-3 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <select
+            value={activeDeck.id}
+            onChange={(e) => {
+              setActiveDeckId(e.target.value as WritingQuizDeck['id']);
+              setCurrentIdx(0);
+              setShowJumpPopover(false);
+            }}
+            aria-label="Chọn bộ câu hỏi Quiz Writing"
+            className="rounded-xl border border-orange-200 bg-[#FFF7ED]/70 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:border-[#FB923C] focus:outline-none cursor-pointer max-w-full sm:max-w-md truncate"
+          >
+            {WRITING_QUIZ_DECKS.map((d) => {
+              const st = deckStats[d.id] || { answered: 0, correct: 0, total: d.questionCount };
+              return (
+                <option key={d.id} value={d.id}>
+                  {d.title} ({st.correct}/{st.total} đúng)
+                </option>
+              );
+            })}
+          </select>
 
-      {/* Question Navigator & Deck Summary Strip */}
-      <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span className="text-xs sm:text-sm font-bold text-slate-800">
-              {activeDeck.title} • Đã làm {activeStat.answered}/{activeStat.total} câu (Đúng{' '}
-              {activeStat.correct})
+          <span className="hidden sm:inline-flex items-center rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[11px] font-bold text-emerald-800">
+            Đúng {activeStat.correct}/{activeStat.total}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {/* Question Jump Popover Trigger */}
+          <button
+            type="button"
+            onClick={() => setShowJumpPopover((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-orange-50/60 px-2.5 py-1.5 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+          >
+            <LayoutGrid className="w-3.5 h-3.5 text-[#FB923C]" />
+            <span>
+              {safeIdx + 1}/{deckQuestions.length}
             </span>
-          </div>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+          </button>
+
+          <button
+            type="button"
+            onClick={goPrev}
+            disabled={safeIdx <= 0}
+            className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+            title="Câu trước (←)"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={goNext}
+            disabled={safeIdx >= deckQuestions.length - 1}
+            className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+            title="Câu tiếp (→)"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
 
           <button
             type="button"
             onClick={handleResetDeck}
-            className="inline-flex items-center gap-1 rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+            className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-1.5 text-slate-600 transition-colors cursor-pointer"
+            title="Làm lại bộ đề này"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Làm lại bộ đề này
           </button>
         </div>
 
-        {/* Numbered Jump Grid */}
-        <div className="flex flex-wrap gap-1.5">
-          {deckQuestions.map((q, idx) => {
-            const att = attempts[q.id];
-            const isCurr = idx === safeIdx;
-            return (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => setCurrentIdx(idx)}
-                className={`h-7 min-w-7 px-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                  isCurr
-                    ? 'bg-slate-900 text-white ring-2 ring-amber-300 scale-105'
-                    : att?.graded
-                    ? att.isCorrect
-                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                      : 'bg-rose-100 text-rose-800 border border-rose-300'
-                    : 'bg-slate-50 text-slate-600 border border-slate-200 hover:border-amber-300'
-                }`}
-              >
-                {idx + 1}
-              </button>
-            );
-          })}
-        </div>
+        {/* Floating Question Navigator Grid Popover (zero vertical height impact!) */}
+        <AnimatePresence>
+          {showJumpPopover && (
+            <motion.div
+              initial={{ opacity: 0, y: -4, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.98 }}
+              transition={{ duration: 0.14 }}
+              className="absolute right-3 top-full mt-1.5 z-30 w-72 sm:w-96 rounded-2xl bg-white border border-orange-200 p-3 shadow-xl"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-bold text-slate-700">
+                  Chọn nhanh câu hỏi ({activeStat.answered}/{activeStat.total} đã làm)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowJumpPopover(false)}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  Đóng
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
+                {deckQuestions.map((q, idx) => {
+                  const att = attempts[q.id];
+                  const isCurr = idx === safeIdx;
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => {
+                        setCurrentIdx(idx);
+                        setShowJumpPopover(false);
+                      }}
+                      className={`h-7 min-w-7 px-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        isCurr
+                          ? 'bg-slate-900 text-white ring-2 ring-[#FB923C]'
+                          : att?.graded
+                          ? att.isCorrect
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-rose-100 text-rose-800 border border-rose-300'
+                          : 'bg-slate-50 text-slate-600 border border-slate-200 hover:border-orange-300'
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Active Question Card */}
-      <div className="rounded-2xl bg-white border border-amber-200/90 shadow-sm overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-gradient-to-r from-amber-50/80 via-white to-emerald-50/60 border-b border-amber-100">
-          <div className="flex items-center gap-2">
-            <span className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-bold text-white">
+      {/* Zero-Scroll Eye-Level Quiz Card */}
+      <div className="rounded-2xl bg-white border border-orange-200/90 shadow-sm overflow-hidden">
+        {/* Slim Card Meta Bar */}
+        <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2 bg-gradient-to-r from-[#FFF7ED] via-white to-emerald-50/50 border-b border-orange-100">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="rounded-lg bg-gradient-to-r from-[#FB923C] to-amber-500 px-2 py-0.5 text-[11px] font-bold text-white shrink-0">
               {question.numberLabel}
             </span>
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 shrink-0">
               Unit {question.unit}
             </span>
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-[11px] font-medium text-slate-500 truncate">
               {question.type === 'multi'
                 ? `Chọn ${question.selectCount ?? 3} đáp án đúng`
                 : question.type === 'matching'
-                ? 'Nối cặp chức năng Hedging'
+                ? 'Nối 5 chức năng Hedging'
                 : question.type === 'true-false'
                 ? 'Đúng / Sai'
                 : 'Trắc nghiệm 1 đáp án'}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-              disabled={safeIdx <= 0}
-              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-bold text-slate-600 px-1">
-              {safeIdx + 1} / {deckQuestions.length}
-            </span>
-            <button
-              type="button"
-              onClick={() => setCurrentIdx((i) => Math.min(deckQuestions.length - 1, i + 1))}
-              disabled={safeIdx >= deckQuestions.length - 1}
-              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
+          <span className="text-[11px] font-bold text-emerald-700 shrink-0">
+            +{question.type === 'matching' ? 20 : question.type === 'multi' ? 15 : 10} XP
+          </span>
         </div>
 
-        <div className="p-5 space-y-4">
-          <h4 className="text-sm sm:text-base font-bold text-slate-800 leading-relaxed">
+        <div className="p-3.5 sm:p-4 space-y-3">
+          {/* Prompt */}
+          <h4 className="text-xs sm:text-[15px] font-bold text-slate-800 leading-snug">
             {question.prompt}
           </h4>
 
-          {/* TYPE 1 & 2: SINGLE-CHOICE & TRUE/FALSE */}
+          {/* TYPE 1 & 2: SINGLE-CHOICE & TRUE/FALSE — 2x2 ZERO-SCROLL GRID */}
           {(question.type === 'single' || question.type === 'true-false') && question.options && (
-            <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {question.options.map((opt, idx) => {
                 const graded = Boolean(currentAttempt?.graded);
-                const isPicked = currentAttempt?.singlePick === idx;
+                const isSelected = graded
+                  ? currentAttempt?.singlePick === idx
+                  : draftSingle === idx;
+                const isFocused = !graded && focusedOptionIndex === idx;
                 const isAnswer = question.correctIndex === idx;
 
-                let styleClass =
-                  'bg-white border-slate-200 hover:border-amber-400 hover:bg-amber-50/40 text-slate-800';
+                let styleClass = isSelected
+                  ? 'bg-[#FFF7ED] border-[#FB923C] text-slate-900 ring-2 ring-orange-200/80'
+                  : isFocused
+                  ? 'bg-[#FFF7ED]/70 border-[#FB923C] text-slate-900 ring-2 ring-[#FB923C] ring-offset-1'
+                  : 'bg-white border-slate-200 hover:border-orange-300 hover:bg-[#FFF7ED]/40 text-slate-800';
+
+                if (isSelected && isFocused) {
+                  styleClass =
+                    'bg-[#FFF7ED] border-[#FB923C] text-slate-900 ring-2 ring-[#FB923C] ring-offset-1';
+                }
+
                 if (graded) {
                   if (isAnswer) {
                     styleClass =
                       'bg-emerald-50 border-emerald-400 text-emerald-950 ring-1 ring-emerald-300';
-                  } else if (isPicked && !isAnswer) {
+                  } else if (isSelected && !isAnswer) {
                     styleClass = 'bg-rose-50 border-rose-400 text-rose-950';
                   } else {
                     styleClass = 'bg-slate-50/60 border-slate-200 text-slate-500';
                   }
                 }
 
+                // Strip leading "a. ", "b. " if present so badge looks clean without duplicate prefix
+                const cleanText = opt.replace(/^[a-e]\.\s+/i, '');
+
                 return (
                   <button
                     key={idx}
                     type="button"
                     disabled={graded}
-                    onClick={() => handleGradeSingle(idx)}
-                    className={`w-full text-left rounded-xl border p-3.5 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all ${
+                    data-focused-option={isFocused ? 'true' : undefined}
+                    onClick={() => {
+                      setFocusedOptionIndex(idx);
+                      setDraftSingle(idx);
+                    }}
+                    onDoubleClick={() => handleCheckSingle(idx)}
+                    className={`w-full text-left rounded-xl border px-3 py-2 sm:py-2.5 text-xs sm:text-[13px] font-medium flex items-center justify-between gap-2.5 transition-all ${
                       graded ? 'cursor-default' : 'cursor-pointer'
                     } ${styleClass}`}
                   >
-                    <span className="leading-relaxed">{opt}</span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold border transition-colors ${
+                          graded
+                            ? isAnswer
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : isSelected
+                              ? 'bg-rose-600 border-rose-600 text-white'
+                              : 'bg-slate-100 border-slate-200 text-slate-500'
+                            : isSelected || isFocused
+                            ? 'bg-[#FB923C] border-[#FB923C] text-white'
+                            : 'bg-slate-50 border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {OPTION_LETTERS[idx]}
+                      </span>
+                      <span className="leading-snug">{cleanText}</span>
+                    </div>
                     {graded && isAnswer && (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     )}
-                    {graded && isPicked && !isAnswer && (
-                      <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                    {graded && isSelected && !isAnswer && (
+                      <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
                     )}
                   </button>
                 );
@@ -491,222 +736,258 @@ Giải thích ngắn gọn tại sao đáp án đúng là tối ưu theo văn ph
             </div>
           )}
 
-          {/* TYPE 3: MULTI-SELECT (CHOOSE THREE) */}
+          {/* TYPE 3: MULTI-SELECT (CHOOSE THREE) — COMPACT 2-COL GRID */}
           {question.type === 'multi' && question.options && (
-            <div className="space-y-3">
-              <div className="space-y-2">
-                {question.options.map((opt, idx) => {
-                  const graded = Boolean(currentAttempt?.graded);
-                  const isPicked = draftMulti.includes(idx);
-                  const isAnswer = (question.correctIndices ?? []).includes(idx);
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {question.options.map((opt, idx) => {
+                const graded = Boolean(currentAttempt?.graded);
+                const isPicked = draftMulti.includes(idx);
+                const isFocused = !graded && focusedOptionIndex === idx;
+                const isAnswer = (question.correctIndices ?? []).includes(idx);
 
-                  let styleClass = isPicked
-                    ? 'bg-amber-50 border-amber-400 text-amber-950 ring-1 ring-amber-300'
-                    : 'bg-white border-slate-200 hover:border-amber-300 text-slate-800';
+                let styleClass = isPicked
+                  ? 'bg-[#FFF7ED] border-[#FB923C] text-slate-900 ring-1 ring-orange-200'
+                  : isFocused
+                  ? 'bg-[#FFF7ED]/70 border-[#FB923C] text-slate-900 ring-2 ring-[#FB923C] ring-offset-1'
+                  : 'bg-white border-slate-200 hover:border-orange-300 text-slate-800';
 
-                  if (graded) {
-                    if (isAnswer && isPicked) {
-                      styleClass =
-                        'bg-emerald-50 border-emerald-400 text-emerald-950 ring-1 ring-emerald-300';
-                    } else if (isAnswer && !isPicked) {
-                      styleClass =
-                        'bg-emerald-50/60 border-emerald-400 border-dashed text-emerald-900';
-                    } else if (!isAnswer && isPicked) {
-                      styleClass = 'bg-rose-50 border-rose-400 text-rose-950';
-                    } else {
-                      styleClass = 'bg-slate-50/60 border-slate-200 text-slate-500';
-                    }
+                if (isPicked && isFocused) {
+                  styleClass =
+                    'bg-[#FFF7ED] border-[#FB923C] text-slate-900 ring-2 ring-[#FB923C] ring-offset-1';
+                }
+
+                if (graded) {
+                  if (isAnswer && isPicked) {
+                    styleClass =
+                      'bg-emerald-50 border-emerald-400 text-emerald-950 ring-1 ring-emerald-300';
+                  } else if (isAnswer && !isPicked) {
+                    styleClass =
+                      'bg-emerald-50/60 border-emerald-400 border-dashed text-emerald-900';
+                  } else if (!isAnswer && isPicked) {
+                    styleClass = 'bg-rose-50 border-rose-400 text-rose-950';
+                  } else {
+                    styleClass = 'bg-slate-50/60 border-slate-200 text-slate-500';
                   }
+                }
 
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      disabled={graded}
-                      onClick={() => handleToggleMulti(idx)}
-                      className={`w-full text-left rounded-xl border p-3.5 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all ${
-                        graded ? 'cursor-default' : 'cursor-pointer'
-                      } ${styleClass}`}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <span
-                          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                            isPicked
-                              ? graded
-                                ? isAnswer
-                                  ? 'bg-emerald-600 border-emerald-600 text-white'
-                                  : 'bg-rose-600 border-rose-600 text-white'
-                                : 'bg-amber-500 border-amber-500 text-white'
-                              : 'bg-white border-slate-300'
-                          }`}
-                        >
-                          {isPicked && <Check className="w-3 h-3" />}
-                        </span>
-                        <span className="leading-relaxed">{opt}</span>
-                      </div>
-                      {graded && isAnswer && (
-                        <span className="shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                          Đáp án đúng ✓
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                const cleanText = opt.replace(/^[a-e]\.\s+/i, '');
 
-              {!currentAttempt?.graded && (
-                <button
-                  type="button"
-                  onClick={handleGradeMulti}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition-colors cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Kiểm tra {draftMulti.length}/{question.selectCount ?? 3} lựa chọn
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* TYPE 4: MATCHING (HEDGING Q10) */}
-          {question.type === 'matching' && question.matchingPairs && (
-            <div className="space-y-3">
-              <div className="space-y-2.5">
-                {question.matchingPairs.map((pair, idx) => {
-                  const graded = Boolean(currentAttempt?.graded);
-                  const chosen = draftMatching[idx] ?? '';
-                  const rowCorrect = chosen === pair.right;
-
-                  return (
-                    <div
-                      key={idx}
-                      className={`rounded-xl border p-3 space-y-2 ${
-                        graded
-                          ? rowCorrect
-                            ? 'bg-emerald-50/70 border-emerald-300'
-                            : 'bg-rose-50/70 border-rose-300'
-                          : 'bg-slate-50/70 border-slate-200'
-                      }`}
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <span className="text-xs sm:text-sm font-bold text-slate-800">
-                          {idx + 1}. {pair.left}
-                        </span>
-                        <select
-                          disabled={graded}
-                          value={chosen}
-                          onChange={(e) =>
-                            setDraftMatching((prev) => ({ ...prev, [idx]: e.target.value }))
-                          }
-                          className="sm:w-80 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-amber-500 focus:outline-none"
-                        >
-                          <option value="">-- Chọn câu Hedging phù hợp --</option>
-                          {matchingChoices.map((ch) => (
-                            <option key={ch} value={ch}>
-                              {ch}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {graded && !rowCorrect && (
-                        <p className="text-xs font-semibold text-emerald-800">
-                          ✓ Đáp án chuẩn: “{pair.right}”
-                        </p>
-                      )}
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={graded}
+                    data-focused-option={isFocused ? 'true' : undefined}
+                    onClick={() => {
+                      setFocusedOptionIndex(idx);
+                      handleToggleMulti(idx);
+                    }}
+                    className={`w-full text-left rounded-xl border px-3 py-2 text-xs font-medium flex items-center justify-between gap-2 transition-all ${
+                      graded ? 'cursor-default' : 'cursor-pointer'
+                    } ${styleClass}`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-bold border ${
+                          isPicked
+                            ? graded
+                              ? isAnswer
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'bg-rose-600 border-rose-600 text-white'
+                              : 'bg-[#FB923C] border-[#FB923C] text-white'
+                            : 'bg-white border-slate-300 text-slate-500'
+                        }`}
+                      >
+                        {isPicked ? <Check className="w-3 h-3" /> : idx + 1}
+                      </span>
+                      <span className="leading-snug">
+                        <strong className="mr-1">{OPTION_LETTERS[idx]}.</strong>
+                        {cleanText}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-
-              {!currentAttempt?.graded && (
-                <button
-                  type="button"
-                  onClick={handleGradeMatching}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition-colors cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Kiểm tra 5 cặp nối
-                </button>
-              )}
+                    {graded && isAnswer && (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          {/* GRADED EXPLANATION & NEXT ACTIONS */}
-          <AnimatePresence>
-            {currentAttempt?.graded && (
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 4 }}
-                className={`rounded-xl border p-4 space-y-3 ${
-                  currentAttempt.isCorrect
-                    ? 'bg-emerald-50/80 border-emerald-300'
-                    : 'bg-amber-50/80 border-amber-300'
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    {currentAttempt.isCorrect ? (
-                      <>
-                        <Award className="w-5 h-5 text-emerald-600" />
-                        <span className="text-xs sm:text-sm font-bold text-emerald-900">
-                          Chính xác! Bạn nắm rất chắc kiến thức chuẩn UEH LMS.
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <HelpCircle className="w-5 h-5 text-amber-600" />
-                        <span className="text-xs sm:text-sm font-bold text-amber-950">
-                          Chưa đúng — Đã ghi nhận vào Ngân hàng lỗi sai (Stage 5) để ôn tập!
-                        </span>
-                      </>
+          {/* TYPE 4: MATCHING (HEDGING Q10) — COMPACT 5 ROWS */}
+          {question.type === 'matching' && question.matchingPairs && (
+            <div className="space-y-1.5">
+              {question.matchingPairs.map((pair, idx) => {
+                const graded = Boolean(currentAttempt?.graded);
+                const chosen = draftMatching[idx] ?? '';
+                const rowCorrect = chosen === pair.right;
+
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-xl border px-3 py-1.5 ${
+                      graded
+                        ? rowCorrect
+                          ? 'bg-emerald-50/70 border-emerald-300'
+                          : 'bg-rose-50/70 border-rose-300'
+                        : 'bg-slate-50/70 border-slate-200'
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                      <span className="text-xs font-bold text-slate-800">
+                        {idx + 1}. {pair.left}
+                      </span>
+                      <select
+                        disabled={graded}
+                        value={chosen}
+                        onChange={(e) =>
+                          setDraftMatching((prev) => ({ ...prev, [idx]: e.target.value }))
+                        }
+                        className="sm:w-76 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:border-[#FB923C] focus:outline-none"
+                      >
+                        <option value="">-- Chọn câu Hedging --</option>
+                        {matchingChoices.map((ch) => (
+                          <option key={ch} value={ch}>
+                            {ch}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {graded && !rowCorrect && (
+                      <p className="text-[11px] font-semibold text-emerald-800 mt-0.5">
+                        ✓ Đúng: “{pair.right}”
+                      </p>
                     )}
                   </div>
-                </div>
+                );
+              })}
+            </div>
+          )}
 
-                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+          {/* INLINE FOOTER: CHECK BAR (UNGRADED) OR COMPACT EXPLANATION + NEXT BAR (GRADED) */}
+          {!currentAttempt?.graded ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+              <span className="text-[11px] font-medium text-slate-500">
+                {question.type === 'multi'
+                  ? `Đã chọn ${draftMulti.length}/${question.selectCount ?? 3} đáp án`
+                  : question.type === 'matching'
+                  ? `Đã nối ${
+                      Object.keys(draftMatching).filter((k) => Boolean(draftMatching[Number(k)]))
+                        .length
+                    }/${question.matchingPairs?.length ?? 5} cặp`
+                  : draftSingle !== null
+                  ? `Đã chọn phương án [${OPTION_LETTERS[draftSingle]}] — Nhấn Enter để kiểm tra`
+                  : focusedOptionIndex !== null
+                  ? `Đang trỏ vào [${OPTION_LETTERS[focusedOptionIndex]}] — Nhấn Enter để xác nhận`
+                  : 'Dùng ↑↓←→ di chuyển hoặc bấm A–D / 1–4 để chọn'}
+              </span>
+
+              <button
+                type="button"
+                disabled={!canCheckNow}
+                onClick={() => {
+                  if (question.type === 'single' || question.type === 'true-false') {
+                    handleCheckSingle();
+                  } else if (question.type === 'multi') {
+                    handleGradeMulti();
+                  } else {
+                    handleGradeMatching();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#FB923C] to-amber-500 hover:from-orange-500 hover:to-amber-600 disabled:opacity-40 px-4 py-2 text-xs font-bold text-white shadow-xs transition-all cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Kiểm tra đáp án
+                <CornerDownLeft className="w-3 h-3 opacity-80" />
+              </button>
+            </div>
+          ) : (
+            <div
+              className={`rounded-xl border px-3.5 py-2.5 space-y-2 ${
+                currentAttempt.isCorrect
+                  ? 'bg-emerald-50/80 border-emerald-300'
+                  : 'bg-[#FFF7ED] border-orange-300'
+              }`}
+            >
+              <div className="max-h-24 overflow-y-auto pr-1 space-y-1">
+                <div className="flex items-center gap-1.5">
+                  {currentAttempt.isCorrect ? (
+                    <>
+                      <Award className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="text-xs font-bold text-emerald-900">
+                        Chính xác! Chuẩn kiến thức UEH LMS.
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <HelpCircle className="w-4 h-4 text-[#FB923C] shrink-0" />
+                      <span className="text-xs font-bold text-orange-950">
+                        Chưa đúng — Đã lưu vào Ngân hàng lỗi sai (Stage 5)!
+                      </span>
+                    </>
+                  )}
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">
                   <strong>Giải thích:</strong> {question.explanationVi}
                 </p>
+              </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-black/5">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleAskAiQuestion}
+                    className="inline-flex items-center gap-1 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-300 px-2.5 py-1 text-[11px] font-bold text-emerald-800 transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3 text-emerald-600" />
+                    Hỏi Foxy AI
+                  </button>
+
+                  {!currentAttempt.isCorrect && (
                     <button
                       type="button"
-                      onClick={handleAskAiQuestion}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-300 px-3 py-1.5 text-xs font-bold text-emerald-800 transition-colors cursor-pointer"
+                      onClick={handleRetryCurrent}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white hover:bg-orange-50 border border-orange-300 px-2.5 py-1 text-[11px] font-bold text-orange-900 transition-colors cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                      Hỏi AI giải thích sâu hơn
-                    </button>
-
-                    {!currentAttempt.isCorrect && (
-                      <button
-                        type="button"
-                        onClick={handleRetryCurrent}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-900 transition-colors cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        Thử làm lại câu này
-                      </button>
-                    )}
-                  </div>
-
-                  {safeIdx < deckQuestions.length - 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setCurrentIdx((i) => i + 1)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
-                    >
-                      Câu tiếp theo
-                      <ChevronRight className="w-4 h-4" />
+                      <RotateCcw className="w-3 h-3" />
+                      Thử lại
                     </button>
                   )}
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+
+                {safeIdx < deckQuestions.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3.5 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer"
+                  >
+                    Câu tiếp theo
+                    <CornerDownLeft className="w-3 h-3 opacity-80" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleResetDeck}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Hoàn tất • Luyện lại bộ đề
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Subtle Desktop Keyboard Shortcuts Hint Bar */}
+      <ShortcutHintBar
+        items={[
+          '[↑↓←→] Di chuyển',
+          question.type === 'multi' ? '[A–E / 1–5] Chọn' : '[A–D / 1–4] Chọn',
+          '[Enter] Xác nhận / Tiếp theo',
+        ]}
+      />
     </div>
   );
 }

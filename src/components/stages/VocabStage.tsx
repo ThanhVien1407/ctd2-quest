@@ -1,20 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookMarked,
-  BookOpen,
   BookOpenCheck,
-  ChevronDown,
-  ChevronUp,
   Ear,
   Gamepad2,
   Keyboard,
   Layers,
-  ListFilter,
   Search,
-  Sparkles,
   Star,
   Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type { StageProps } from '../../types/app';
@@ -33,8 +29,21 @@ import { ContextQuizMode } from './vocab/ContextQuizMode';
 import { MyWordbookPanel, type WordbookCombinedEntry } from './vocab/MyWordbookPanel';
 import { speakEnglish } from './vocab/speechUtils';
 
+const AUTO_TTS_STORAGE_KEY = 'ctd2_vocab_autotts_v1';
+
 type UnitFilter = 'all' | 'core' | 1 | 2 | 3 | 4 | 5 | 6;
 type ActiveTab = 'flashcard' | 'typing' | 'listen' | 'matching' | 'quiz' | 'wordbook';
+
+function loadAutoTtsPref(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = window.localStorage.getItem(AUTO_TTS_STORAGE_KEY);
+    if (raw === null) return true;
+    return raw === 'true';
+  } catch {
+    return true;
+  }
+}
 
 function parseInitialNode(initialNodeId?: string): {
   filter: UnitFilter;
@@ -57,20 +66,76 @@ export function VocabStage({ initialNodeId, onBackToRoadmap }: StageProps) {
   const [unitFilter, setUnitFilter] = useState<UnitFilter>(initialConfig.filter);
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialConfig.tab);
   const [practicingWordbook, setPracticingWordbook] = useState(false);
+  const [wordbookPracticeNonce, setWordbookPracticeNonce] = useState(0);
+  const [autoTts, setAutoTts] = useState<boolean>(() => loadAutoTtsPref());
+  const [progress, setProgress] = useState<{ current: number; total: number }>({
+    current: 1,
+    total: 1,
+  });
+
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [showDictionaryDrawer, setShowDictionaryDrawer] = useState(false);
-  // Automatically condense top header in Flashcard mode for zero-scroll 100vh UX
-  const [isCompactTop, setIsCompactTop] = useState<boolean>(initialConfig.tab === 'flashcard');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Dynamic remaining viewport height so scrollHeight <= innerHeight across all viewports
+  const stageRootRef = useRef<HTMLDivElement | null>(null);
+  const [availHeight, setAvailHeight] = useState<number | null>(null);
+
+  const isStudyMode = activeTab !== 'wordbook';
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined' || !isStudyMode) {
+      setAvailHeight(null);
+      return;
+    }
+
+    const computeHeight = () => {
+      const headerEl = document.querySelector('header');
+      const headerH = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) : 58;
+      // Leave 12px buffer so entrance motion y:10 never triggers 1px document scroll
+      const nextH = Math.max(360, window.innerHeight - headerH - 12);
+      setAvailHeight(nextH);
+    };
+
+    computeHeight();
+    window.addEventListener('resize', computeHeight);
+
+    const headerEl = document.querySelector('header');
+    let ro: ResizeObserver | null = null;
+    if (headerEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(computeHeight);
+      ro.observe(headerEl);
+    }
+
+    return () => {
+      window.removeEventListener('resize', computeHeight);
+      ro?.disconnect();
+    };
+  }, [isStudyMode]);
 
   useEffect(() => {
     const next = parseInitialNode(initialNodeId);
     setUnitFilter(next.filter);
     setActiveTab(next.tab);
     setPracticingWordbook(false);
-    setIsCompactTop(next.tab === 'flashcard');
   }, [initialNodeId]);
 
-  // Combine savedWords (from Smart Mouse Selection / Manual / Quiz Save) AND unresolved Vocab mistakes
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(AUTO_TTS_STORAGE_KEY, String(autoTts));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [autoTts]);
+
+  useEffect(() => {
+    if (isSearchOpen) {
+      const id = window.requestAnimationFrame(() => searchInputRef.current?.focus());
+      return () => window.cancelAnimationFrame(id);
+    }
+  }, [isSearchOpen]);
+
+  // Combine savedWords + unresolved Vocab mistakes for My Wordbook
   const wordbookEntries = useMemo<WordbookCombinedEntry[]>(() => {
     const result: WordbookCombinedEntry[] = [];
     const seen = new Set<string>();
@@ -130,10 +195,68 @@ export function VocabStage({ initialNodeId, onBackToRoadmap }: StageProps) {
     [wordbookEntries]
   );
 
-  // Dictionary Quick Search results across ALL 324 items
+  // Snapshot wordbook deck when entering wordbook practice so recordMistake/saveWord mid-session never resets active question!
+  const [wordbookSnapshot, setWordbookSnapshot] = useState<VocabItem[]>([]);
+  useEffect(() => {
+    if (practicingWordbook) {
+      setWordbookSnapshot(wordbookVocabItems);
+    }
+    // Only re-snapshot when explicitly toggling/starting wordbook practice
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [practicingWordbook, wordbookPracticeNonce]);
+
+  // Unit counts for compact <select>
+  const unitCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      all: VOCAB_ITEMS.length,
+      core: VOCAB_ITEMS.filter((it) => it.isCoreExamUnit || [2, 4, 6].includes(it.unit)).length,
+    };
+    for (const u of VOCAB_UNITS) {
+      counts[String(u.unit)] = VOCAB_ITEMS.filter((it) => it.unit === u.unit).length;
+    }
+    return counts;
+  }, []);
+
+  // IMPORTANT: Purely depends on unitFilter — completely immune to mistakes/savedWords state updates!
+  const unitFilteredItems = useMemo(() => {
+    return VOCAB_ITEMS.filter((it) => {
+      if (unitFilter === 'core') return Boolean(it.isCoreExamUnit || [2, 4, 6].includes(it.unit));
+      if (typeof unitFilter === 'number') return it.unit === unitFilter;
+      return true;
+    });
+  }, [unitFilter]);
+
+  const filteredItems = useMemo(() => {
+    if (practicingWordbook && wordbookSnapshot.length > 0) {
+      return wordbookSnapshot;
+    }
+    return unitFilteredItems;
+  }, [practicingWordbook, unitFilteredItems, wordbookSnapshot]);
+
+  const deckResetKey = practicingWordbook
+    ? `wordbook-${wordbookPracticeNonce}`
+    : `unit-${String(unitFilter)}`;
+
+  // Filtered authentic LMS / Core U2-4-6 context questions (also immune to mistakes/savedWords updates)
+  const unitFilteredQuestions = useMemo(() => {
+    return VOCAB_CONTEXT_QUESTIONS.filter((q) => {
+      if (unitFilter === 'core') return q.isCoreExamUnit;
+      if (typeof unitFilter === 'number') return q.unit === unitFilter;
+      return true;
+    });
+  }, [unitFilter]);
+
+  const filteredQuestions = useMemo(() => {
+    if (practicingWordbook && wordbookSnapshot.length > 0) {
+      return [];
+    }
+    return unitFilteredQuestions;
+  }, [practicingWordbook, unitFilteredQuestions, wordbookSnapshot.length]);
+
+  // Quick search dictionary results across ALL 324 items
   const dictionaryResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
+    if (!q) return filteredItems.slice(0, 18);
     return VOCAB_ITEMS.filter(
       (it) =>
         it.word.toLowerCase().includes(q) ||
@@ -141,31 +264,7 @@ export function VocabStage({ initialNodeId, onBackToRoadmap }: StageProps) {
         it.definitionEn.toLowerCase().includes(q) ||
         (it.synonyms && it.synonyms.some((s) => s.toLowerCase().includes(q)))
     ).slice(0, 24);
-  }, [searchQuery]);
-
-  // Filtered deck for the 5 Practice Modes
-  const filteredItems = useMemo(() => {
-    if (practicingWordbook && wordbookVocabItems.length > 0) {
-      return wordbookVocabItems;
-    }
-    return VOCAB_ITEMS.filter((it) => {
-      if (unitFilter === 'core') return Boolean(it.isCoreExamUnit || [2, 4, 6].includes(it.unit));
-      if (typeof unitFilter === 'number') return it.unit === unitFilter;
-      return true;
-    });
-  }, [practicingWordbook, unitFilter, wordbookVocabItems]);
-
-  // Filtered authentic LMS / Core U2-4-6 context questions
-  const filteredQuestions = useMemo(() => {
-    if (practicingWordbook && wordbookVocabItems.length > 0) {
-      return [];
-    }
-    return VOCAB_CONTEXT_QUESTIONS.filter((q) => {
-      if (unitFilter === 'core') return q.isCoreExamUnit;
-      if (typeof unitFilter === 'number') return q.unit === unitFilter;
-      return true;
-    });
-  }, [practicingWordbook, unitFilter, wordbookVocabItems.length]);
+  }, [filteredItems, searchQuery]);
 
   const activeUnitNodeId = useMemo(() => {
     if (practicingWordbook) return 'vocab-wordbook';
@@ -173,520 +272,344 @@ export function VocabStage({ initialNodeId, onBackToRoadmap }: StageProps) {
     return undefined;
   }, [practicingWordbook, unitFilter]);
 
-  const currentScopeLabel = useMemo(() => {
-    if (practicingWordbook) return `Sổ từ cá nhân (${wordbookVocabItems.length} từ)`;
-    if (unitFilter === 'all') return `Tất cả Units 1–6 (${filteredItems.length} từ)`;
-    if (unitFilter === 'core') return `Trọng tâm U2-4-6 (${filteredItems.length} từ)`;
-    const meta = VOCAB_UNITS.find((u) => u.unit === unitFilter);
-    return meta ? `${meta.code}: ${meta.titleEn} (${filteredItems.length} từ)` : `Unit ${unitFilter}`;
-  }, [filteredItems.length, practicingWordbook, unitFilter, wordbookVocabItems.length]);
+  const handleProgressChange = useCallback((current: number, total: number) => {
+    setProgress((prev) =>
+      prev.current === current && prev.total === total ? prev : { current, total }
+    );
+  }, []);
 
-  const modeTabs: { id: ActiveTab; label: string; shortLabel: string; icon: typeof Layers; badge?: number }[] = [
-    { id: 'flashcard', label: '1. Flashcard 2 mặt', shortLabel: '1. Flashcard', icon: Layers },
-    { id: 'typing', label: '2. Tự viết / Gõ từ', shortLabel: '2. Gõ từ', icon: Keyboard },
-    { id: 'listen', label: '3. Nghe chọn từ', shortLabel: '3. Nghe chọn', icon: Ear },
-    { id: 'matching', label: '4. Ghép cặp tính giờ', shortLabel: '4. Ghép cặp', icon: Gamepad2 },
-    {
-      id: 'quiz',
-      label: '5. Trắc nghiệm LMS',
-      shortLabel: '5. Quiz LMS',
-      icon: BookOpenCheck,
-      badge: practicingWordbook ? wordbookVocabItems.length : filteredQuestions.length,
-    },
+  const progressPct = useMemo(() => {
+    if (activeTab === 'wordbook') return 100;
+    if (progress.total <= 0) return 0;
+    return Math.min(100, Math.max(4, Math.round((progress.current / progress.total) * 100)));
+  }, [activeTab, progress.current, progress.total]);
+
+  const selectValue = practicingWordbook ? 'wordbook' : String(unitFilter);
+
+  const modeTabs: {
+    id: ActiveTab;
+    label: string;
+    icon: typeof Layers;
+    badge?: number;
+  }[] = [
+    { id: 'flashcard', label: 'Flashcard', icon: Layers },
+    { id: 'typing', label: 'Gõ từ', icon: Keyboard },
+    { id: 'listen', label: 'Nghe', icon: Ear },
+    { id: 'matching', label: 'Ghép cặp', icon: Gamepad2 },
+    { id: 'quiz', label: 'Quiz', icon: BookOpenCheck },
     {
       id: 'wordbook',
-      label: 'Từ vựng của tôi',
-      shortLabel: 'Từ vựng của tôi',
+      label: 'Sổ từ',
       icon: BookMarked,
       badge: wordbookEntries.length,
     },
   ];
 
   return (
-    <div className="mx-auto w-[96%] max-w-[1440px] space-y-2.5 py-2.5 sm:space-y-3 sm:py-3.5">
-      {/* COMPACT ZERO-SCROLL BAR (Active automatically in Flashcard mode, toggleable anytime) */}
-      {isCompactTop ? (
-        <div className="rounded-2xl border border-indigo-200/80 bg-white/95 px-3 py-2 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* Left: Back + Compact Title + Inline Unit Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onBackToRoadmap}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Lộ trình
-              </button>
-
-              <span className="hidden items-center gap-1 rounded-lg bg-[#FFF7ED] px-2 py-1 text-xs font-extrabold text-[#C2410C] sm:inline-flex">
-                <Sparkles className="h-3 w-3 text-[#FB923C]" />
-                Từ vựng CTD2
-              </span>
-
-              <div className="h-4 w-px bg-slate-200" />
-
-              {/* Compact Unit Pills */}
-              <button
-                type="button"
-                onClick={() => {
-                  setUnitFilter('all');
-                  setPracticingWordbook(false);
-                }}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                  !practicingWordbook && unitFilter === 'all'
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-indigo-50'
-                }`}
-              >
-                Tất cả
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setUnitFilter('core');
-                  setPracticingWordbook(false);
-                }}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
-                  !practicingWordbook && unitFilter === 'core'
-                    ? 'bg-gradient-to-r from-indigo-600 to-emerald-600 text-white shadow-2xs'
-                    : 'border border-[#FDBA74] bg-[#FFF7ED] text-[#C2410C] hover:bg-[#FFEDD5]'
-                }`}
-              >
-                ★ U2-4-6
-              </button>
-
-              {VOCAB_UNITS.map((u) => {
-                const isSelected = !practicingWordbook && unitFilter === u.unit;
-                return (
-                  <button
-                    key={u.unit}
-                    type="button"
-                    onClick={() => {
-                      setUnitFilter(u.unit as 1 | 2 | 3 | 4 | 5 | 6);
-                      setPracticingWordbook(false);
-                    }}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                      isSelected
-                        ? 'bg-indigo-600 text-white'
-                        : u.isCoreExamUnit
-                          ? 'border border-indigo-200 bg-indigo-50/60 text-indigo-700 hover:bg-indigo-100'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-                    }`}
-                  >
-                    U{u.unit}
-                    {u.isCoreExamUnit ? '★' : ''}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Right: Expand Search / Filters Toggle */}
+    <div
+      ref={stageRootRef}
+      style={isStudyMode && availHeight ? { height: `${availHeight}px` } : undefined}
+      className={`mx-auto box-border flex w-[96%] max-w-[1440px] flex-col pt-1.5 pb-1 ${
+        isStudyMode ? 'overflow-hidden' : ''
+      }`}
+    >
+      {/* SINGLE ~48px HORIZONTAL COMPACT TOOLBAR + 3px BOTTOM PROGRESS BAR */}
+      <div className="relative z-20 shrink-0 rounded-2xl border border-indigo-200/85 bg-white/95 shadow-2xs backdrop-blur-sm">
+        <div className="flex h-11 items-center justify-between gap-1.5 px-2 sm:h-12 sm:px-3">
+          {/* Left: Back + Compact Unit <select> */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <button
               type="button"
-              onClick={() => setIsCompactTop(false)}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#FDBA74] bg-[#FFF7ED] px-2.5 py-1 text-xs font-bold text-[#C2410C] transition hover:bg-[#FFEDD5]"
+              onClick={onBackToRoadmap}
+              title="Quay về Lộ trình"
+              className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 sm:px-2.5"
             >
-              <Search className="h-3.5 w-3.5 text-[#FB923C]" />
-              Mở bộ lọc & Tra từ
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Lộ trình</span>
+            </button>
+
+            <select
+              aria-label="Chọn bộ từ vựng Unit"
+              value={selectValue}
+              onChange={(e) => {
+                const val = e.target.value;
+                e.currentTarget.blur();
+                if (val === 'wordbook') {
+                  setWordbookSnapshot(wordbookVocabItems);
+                  setWordbookPracticeNonce((n) => n + 1);
+                  setPracticingWordbook(true);
+                  if (activeTab === 'wordbook') setActiveTab('flashcard');
+                  return;
+                }
+                setPracticingWordbook(false);
+                if (val === 'all' || val === 'core') {
+                  setUnitFilter(val);
+                } else {
+                  setUnitFilter(Number(val) as 1 | 2 | 3 | 4 | 5 | 6);
+                }
+                if (activeTab === 'wordbook') {
+                  setActiveTab('flashcard');
+                }
+              }}
+              className="h-8 max-w-[102px] cursor-pointer rounded-xl border border-indigo-200 bg-indigo-50/70 px-1.5 text-[11px] font-extrabold text-indigo-800 outline-none transition hover:border-indigo-300 focus:border-indigo-500 sm:max-w-[210px] sm:px-2.5 sm:text-xs"
+            >
+              <option value="core">★ U2-4-6 ({unitCounts.core})</option>
+              <option value="all">Tất cả ({unitCounts.all})</option>
+              {VOCAB_UNITS.map((u) => (
+                <option key={u.unit} value={String(u.unit)}>
+                  U{u.unit}
+                  {u.isCoreExamUnit ? '★' : ''} — {u.titleEn.split(' ')[0]} ({unitCounts[String(u.unit)]})
+                </option>
+              ))}
+              {wordbookVocabItems.length > 0 && (
+                <option value="wordbook">★ Sổ từ ({wordbookVocabItems.length})</option>
+              )}
+            </select>
+          </div>
+
+          {/* Center: Single-Row Horizontally Scrollable Compact Mode Tabs */}
+          <nav className="flex min-w-0 flex-1 items-center justify-start gap-1 overflow-x-auto no-scrollbar px-0.5 lg:justify-center">
+            {modeTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              const isWb = tab.id === 'wordbook';
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setIsSearchOpen(false);
+                    if (isWb) {
+                      setPracticingWordbook(false);
+                    }
+                  }}
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-xl px-2 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
+                    isActive
+                      ? isWb
+                        ? 'bg-[#FB923C] text-white shadow-2xs'
+                        : 'bg-indigo-600 text-white shadow-2xs'
+                      : isWb
+                        ? 'border border-[#FDBA74] bg-[#FFF7ED] text-[#C2410C] hover:bg-[#FFEDD5]'
+                        : 'text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{tab.label}</span>
+                  {typeof tab.badge === 'number' && tab.badge > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+                        isActive ? 'bg-white/25 text-white' : 'bg-[#FFEDD5] text-[#9A3412]'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right: Counter x/y + Auto-TTS + Quick Search */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            {isStudyMode && (
+              <span className="inline-flex h-7 items-center rounded-lg bg-[#FFF7ED] px-1.5 font-mono text-[11px] font-extrabold text-[#C2410C] sm:px-2 sm:text-xs">
+                {progress.current}/{progress.total}
+              </span>
+            )}
+
+            {activeTab === 'flashcard' && (
+              <button
+                type="button"
+                aria-pressed={autoTts}
+                onClick={() => setAutoTts((v) => !v)}
+                title={autoTts ? 'Auto-TTS đang BẬT (Tự phát âm thẻ mới)' : 'Auto-TTS đang TẮT'}
+                className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2 text-xs font-extrabold transition ${
+                  autoTts
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                    : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100'
+                }`}
+              >
+                {autoTts ? (
+                  <Volume2 className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden md:inline">Auto</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen((v) => !v)}
+              title="Tra cứu nhanh từ điển CTD2"
+              className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2 text-xs font-bold transition ${
+                isSearchOpen
+                  ? 'border-indigo-600 bg-indigo-600 text-white'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
+              }`}
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Tra từ</span>
             </button>
           </div>
         </div>
-      ) : (
-        /* EXPANDED HERO & QUICK DICTIONARY SEARCH */
-        <div className="rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-white via-indigo-50/40 to-[#FFF7ED]/60 p-4 shadow-sm sm:p-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onBackToRoadmap}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  Lộ trình
-                </button>
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-3 py-1 text-xs font-extrabold text-white">
-                  <Sparkles className="h-3 w-3" />
-                  Chặng 1 • Part 2 KTHP
-                </span>
-                <span className="rounded-full border border-[#FDBA74] bg-[#FFF7ED] px-2.5 py-0.5 text-xs font-extrabold text-[#C2410C]">
-                  {VOCAB_ITEMS.length} thuật ngữ • {VOCAB_CONTEXT_QUESTIONS.length} câu LMS
-                </span>
-              </div>
-              <h1 className="pt-0.5 text-lg font-black tracking-tight text-slate-900 sm:text-xl">
-                Từ vựng Học thuật CTD2 & Trọng tâm KTHP (Units 2, 4, 6)
-              </h1>
-            </div>
 
-            {/* Quick Search Dictionary Bar + Collapse Button */}
-            <div className="flex w-full flex-wrap items-center gap-2 lg:max-w-xl">
-              <div className="flex flex-1 items-center gap-2 rounded-2xl border-2 border-indigo-200 bg-white px-3.5 py-2 shadow-2xs focus-within:border-indigo-500">
-                <Search className="h-4 w-4 shrink-0 text-indigo-500" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tra nhanh từ điển CTD2 (Anh / Việt / chủ đề)..."
-                  className="w-full bg-transparent text-xs font-semibold text-slate-800 outline-none placeholder:text-slate-400 sm:text-sm"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowDictionaryDrawer((v) => !v)}
-                  title="Mở bảng danh mục từ theo Unit"
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold transition ${
-                    showDictionaryDrawer
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
-                  }`}
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  Bảng từ
-                </button>
-              </div>
+        {/* 3px Progress Bar Running Along Bottom Edge of Toolbar */}
+        <div className="h-[3px] w-full overflow-hidden rounded-b-2xl bg-indigo-100/70">
+          <div
+            className="h-full bg-gradient-to-r from-indigo-500 via-emerald-500 to-[#FB923C] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
 
-              <button
-                type="button"
-                onClick={() => setIsCompactTop(true)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
-              >
-                Thu gọn
-                <ChevronUp className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Instant Quick Search Dictionary Results */}
-          {searchQuery.trim().length > 0 && (
-            <div className="mt-3 rounded-2xl border border-indigo-200 bg-white p-3.5 shadow-md">
-              <div className="mb-2 flex items-center justify-between text-xs font-bold text-slate-600">
-                <span>
-                  Kết quả tra cứu nhanh cho &ldquo;{searchQuery.trim()}&rdquo; (
-                  {dictionaryResults.length})
-                </span>
+        {/* Floating Quick Search Dictionary Popover (Never pushes page scrollHeight!) */}
+        {isSearchOpen && (
+          <div
+            data-ignore-shortcuts="true"
+            className="absolute top-full right-0 z-40 mt-1.5 w-full max-w-lg rounded-2xl border border-indigo-200 bg-white p-3 shadow-xl"
+          >
+            <div className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-slate-50 px-3 py-1.5 focus-within:border-indigo-500 focus-within:bg-white">
+              <Search className="h-4 w-4 shrink-0 text-indigo-500" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Gõ từ Anh / nghĩa Việt để tra nhanh (324 thuật ngữ)..."
+                className="w-full bg-transparent text-xs font-semibold text-slate-800 outline-none sm:text-sm"
+              />
+              {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="text-indigo-600 hover:underline"
+                  className="rounded p-0.5 text-slate-400 hover:text-slate-700"
                 >
-                  Đóng tra cứu
+                  <X className="h-3.5 w-3.5" />
                 </button>
-              </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsSearchOpen(false)}
+                className="rounded-lg bg-slate-200/70 px-2 py-0.5 text-[11px] font-bold text-slate-700 hover:bg-slate-300/70"
+              >
+                Đóng
+              </button>
+            </div>
 
+            <div className="mt-2 max-h-60 space-y-1.5 overflow-y-auto pr-1">
               {dictionaryResults.length === 0 ? (
-                <p className="py-2 text-center text-xs text-slate-500">
-                  Không tìm thấy thuật ngữ khớp trong ngân hàng CTD2. Hãy bôi đen từ bất kỳ để dùng Dịch nhanh AI!
+                <p className="py-4 text-center text-xs text-slate-500">
+                  Không tìm thấy từ khớp trong ngân hàng CTD2. Bôi đen văn bản bất kỳ để dịch bằng Foxy AI!
                 </p>
               ) : (
-                <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
-                  {dictionaryResults.map((it) => {
-                    const saved = savedWords.some(
-                      (w) => w.word.trim().toLowerCase() === it.word.toLowerCase()
-                    );
-                    return (
-                      <div
-                        key={it.id}
-                        className="flex items-start justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-extrabold text-slate-900">{it.word}</span>
-                            <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
-                              {it.pos}
-                            </span>
-                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
-                              U{it.unit}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 font-mono text-[11px] text-indigo-600">{it.ipa}</p>
-                          <p className="mt-0.5 font-medium text-slate-700">{it.meaningVi}</p>
+                dictionaryResults.map((it) => {
+                  const saved = savedWords.some(
+                    (w) => w.word.trim().toLowerCase() === it.word.toLowerCase()
+                  );
+                  return (
+                    <div
+                      key={it.id}
+                      className="flex items-start justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-extrabold text-slate-900">{it.word}</span>
+                          <span className="rounded bg-white px-1.5 py-0.2 text-[10px] font-semibold text-slate-500">
+                            {it.pos}
+                          </span>
+                          <span className="rounded bg-indigo-100 px-1.5 py-0.2 text-[10px] font-bold text-indigo-700">
+                            U{it.unit}
+                          </span>
+                          <span className="font-mono text-[11px] text-indigo-600">{it.ipa}</span>
                         </div>
-
-                        <div className="flex shrink-0 items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => speakEnglish(it.word, 'en-US')}
-                            className="rounded-lg bg-white p-1.5 text-indigo-600 shadow-2xs hover:bg-indigo-50"
-                          >
-                            <Volume2 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              saved
-                                ? removeSavedWord(it.word)
-                                : saveWord({
-                                    word: it.word,
-                                    ipa: it.ipa,
-                                    pos: it.pos,
-                                    meaningVi: it.meaningVi,
-                                    example: it.exampleEn,
-                                    unit: it.unit,
-                                    source: 'manual',
-                                  })
-                            }
-                            className={`rounded-lg p-1.5 shadow-2xs ${
-                              saved
-                                ? 'bg-[#FFEDD5] text-[#EA580C]'
-                                : 'bg-white text-slate-400 hover:text-[#FB923C]'
-                            }`}
-                          >
-                            <Star className={`h-3.5 w-3.5 ${saved ? 'fill-[#FB923C]' : ''}`} />
-                          </button>
-                        </div>
+                        <p className="mt-0.5 font-medium text-slate-700">{it.meaningVi}</p>
                       </div>
-                    );
-                  })}
-                </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => speakEnglish(it.word, 'en-US')}
+                          className="rounded-lg bg-white p-1.5 text-indigo-600 shadow-2xs hover:bg-indigo-50"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            saved
+                              ? removeSavedWord(it.word)
+                              : saveWord({
+                                  word: it.word,
+                                  ipa: it.ipa,
+                                  pos: it.pos,
+                                  meaningVi: it.meaningVi,
+                                  example: it.exampleEn,
+                                  unit: it.unit,
+                                  source: 'manual',
+                                })
+                          }
+                          className={`rounded-lg p-1.5 shadow-2xs ${
+                            saved
+                              ? 'bg-[#FFEDD5] text-[#EA580C]'
+                              : 'bg-white text-slate-400 hover:text-[#FB923C]'
+                          }`}
+                        >
+                          <Star className={`h-3.5 w-3.5 ${saved ? 'fill-[#FB923C]' : ''}`} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
-          )}
-
-          {/* Unit Filter Pills */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-indigo-100/80 pt-3">
-            <span className="mr-1 inline-flex items-center gap-1 text-xs font-bold text-slate-500">
-              <ListFilter className="h-3.5 w-3.5" />
-              Bộ lọc:
-            </span>
-
-            <button
-              type="button"
-              onClick={() => {
-                setUnitFilter('all');
-                setPracticingWordbook(false);
-              }}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                !practicingWordbook && unitFilter === 'all'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-indigo-50'
-              }`}
-            >
-              Tất cả (324)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setUnitFilter('core');
-                setPracticingWordbook(false);
-              }}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
-                !practicingWordbook && unitFilter === 'core'
-                  ? 'bg-gradient-to-r from-indigo-600 to-emerald-600 text-white shadow-sm'
-                  : 'border border-[#FDBA74] bg-[#FFF7ED] text-[#C2410C] hover:bg-[#FFEDD5]'
-              }`}
-            >
-              ★ Trọng tâm U2-4-6
-            </button>
-
-            {VOCAB_UNITS.map((u) => {
-              const isSelected = !practicingWordbook && unitFilter === u.unit;
-              return (
-                <button
-                  key={u.unit}
-                  type="button"
-                  onClick={() => {
-                    setUnitFilter(u.unit as 1 | 2 | 3 | 4 | 5 | 6);
-                    setPracticingWordbook(false);
-                    if (activeTab === 'wordbook') {
-                      setActiveTab('flashcard');
-                      setIsCompactTop(true);
-                    }
-                  }}
-                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                    isSelected
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : u.isCoreExamUnit
-                        ? 'border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  Unit {u.unit}
-                  {u.isCoreExamUnit ? ' ★' : ''}
-                </button>
-              );
-            })}
           </div>
-        </div>
-      )}
-
-      {/* Collapsible Full Unit Dictionary Table */}
-      {showDictionaryDrawer && !isCompactTop && (
-        <div className="rounded-3xl border border-indigo-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-slate-900">
-              Danh mục tra cứu nhanh — {currentScopeLabel}
-            </h3>
-            <button
-              type="button"
-              onClick={() => setShowDictionaryDrawer(false)}
-              className="rounded-lg px-2.5 py-1 text-xs font-bold text-slate-500 hover:bg-slate-100"
-            >
-              Thu gọn
-            </button>
-          </div>
-          <div className="grid max-h-80 grid-cols-1 gap-2 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredItems.map((it) => {
-              const saved = savedWords.some(
-                (w) => w.word.trim().toLowerCase() === it.word.toLowerCase()
-              );
-              return (
-                <div
-                  key={it.id}
-                  className="flex items-start justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 text-xs"
-                >
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-extrabold text-slate-900">{it.word}</span>
-                      <span className="text-[10px] font-semibold text-slate-500">({it.pos})</span>
-                    </div>
-                    <p className="mt-0.5 text-slate-600">{it.meaningVi}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => speakEnglish(it.word, 'en-US')}
-                      className="rounded-lg bg-white p-1.5 text-indigo-600 hover:bg-indigo-50"
-                    >
-                      <Volume2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        saved
-                          ? removeSavedWord(it.word)
-                          : saveWord({
-                              word: it.word,
-                              ipa: it.ipa,
-                              pos: it.pos,
-                              meaningVi: it.meaningVi,
-                              example: it.exampleEn,
-                              unit: it.unit,
-                              source: 'manual',
-                            })
-                      }
-                      className={`rounded-lg p-1.5 ${
-                        saved ? 'bg-[#FFEDD5] text-[#EA580C]' : 'bg-white text-slate-400'
-                      }`}
-                    >
-                      <Star className={`h-3.5 w-3.5 ${saved ? 'fill-[#FB923C]' : ''}`} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Active Wordbook Practice Banner */}
-      {practicingWordbook && activeTab !== 'wordbook' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FDBA74] bg-[#FFF7ED] px-4 py-2 text-xs font-bold text-[#9A3412]">
-          <span>
-            ★ Đang luyện bộ &ldquo;Từ vựng của tôi&rdquo; ({wordbookVocabItems.length} từ)
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('wordbook')}
-              className="underline hover:text-indigo-700"
-            >
-              Quản lý Sổ từ
-            </button>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => setPracticingWordbook(false)}
-              className="rounded-lg bg-white px-2.5 py-1 text-indigo-700 shadow-2xs hover:bg-indigo-50"
-            >
-              Quay về bộ Unit
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 5 Practice Modes + My Wordbook Navigation Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-        {modeTabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          const isWordbookTab = tab.id === 'wordbook';
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(tab.id);
-                if (tab.id === 'flashcard') {
-                  setIsCompactTop(true);
-                } else if (isWordbookTab) {
-                  setPracticingWordbook(false);
-                }
-              }}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
-                isActive
-                  ? isWordbookTab
-                    ? 'border-[#FB923C] bg-[#FB923C] text-white shadow-2xs'
-                    : 'border-indigo-600 bg-indigo-600 text-white shadow-2xs'
-                  : isWordbookTab
-                    ? 'border-[#FDBA74] bg-[#FFF7ED] text-[#C2410C] hover:bg-[#FFEDD5]'
-                    : 'border-indigo-100 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{isCompactTop ? tab.shortLabel : tab.label}</span>
-              {typeof tab.badge === 'number' && (
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
-                    isActive
-                      ? 'bg-white/25 text-white'
-                      : isWordbookTab
-                        ? 'bg-[#FFEDD5] text-[#9A3412]'
-                        : 'bg-indigo-50 text-indigo-700'
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        )}
       </div>
 
-      {/* Active Mode Content */}
-      <div>
+      {/* ZERO-SCROLL FLEX-1 WORKSPACE FILLING REMAINING VIEWPORT HEIGHT */}
+      <div
+        className={
+          isStudyMode
+            ? 'flex min-h-0 flex-1 flex-col justify-center overflow-hidden py-1.5'
+            : 'py-3'
+        }
+      >
         {activeTab === 'flashcard' && (
           <FlashcardMode
             items={filteredItems}
+            deckResetKey={deckResetKey}
             activeUnitNodeId={activeUnitNodeId}
-            deckLabel={currentScopeLabel}
+            autoTts={autoTts}
+            onProgressChange={handleProgressChange}
           />
         )}
 
         {activeTab === 'typing' && (
-          <TypingRecallMode items={filteredItems} activeUnitNodeId={activeUnitNodeId} />
+          <TypingRecallMode
+            items={filteredItems}
+            deckResetKey={deckResetKey}
+            activeUnitNodeId={activeUnitNodeId}
+            onProgressChange={handleProgressChange}
+          />
         )}
 
         {activeTab === 'listen' && (
-          <ListenChooseMode items={filteredItems} activeUnitNodeId={activeUnitNodeId} />
+          <ListenChooseMode
+            items={filteredItems}
+            deckResetKey={deckResetKey}
+            activeUnitNodeId={activeUnitNodeId}
+            onProgressChange={handleProgressChange}
+          />
         )}
 
         {activeTab === 'matching' && (
           <MatchingGameMode
             items={filteredItems}
+            deckResetKey={deckResetKey}
             activeUnitNodeId={activeUnitNodeId}
             filterKey={practicingWordbook ? 'wordbook' : String(unitFilter)}
+            onProgressChange={handleProgressChange}
           />
         )}
 
@@ -694,8 +617,9 @@ export function VocabStage({ initialNodeId, onBackToRoadmap }: StageProps) {
           <ContextQuizMode
             questions={filteredQuestions}
             fallbackItems={filteredItems}
+            deckResetKey={deckResetKey}
             activeUnitNodeId={activeUnitNodeId}
-            quizScopeLabel={currentScopeLabel}
+            onProgressChange={handleProgressChange}
           />
         )}
 
@@ -703,11 +627,10 @@ export function VocabStage({ initialNodeId, onBackToRoadmap }: StageProps) {
           <MyWordbookPanel
             entries={wordbookEntries}
             onPracticeMode={(targetMode) => {
+              setWordbookSnapshot(wordbookVocabItems);
+              setWordbookPracticeNonce((n) => n + 1);
               setPracticingWordbook(true);
               setActiveTab(targetMode);
-              if (targetMode === 'flashcard') {
-                setIsCompactTop(true);
-              }
             }}
           />
         )}

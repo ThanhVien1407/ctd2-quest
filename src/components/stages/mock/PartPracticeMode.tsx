@@ -1,11 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Headphones,
   Layers,
+  LayoutList,
   PenTool,
+  RectangleHorizontal,
   RotateCcw,
   Sparkles,
   Zap,
@@ -17,6 +23,7 @@ import {
   type MockObjectiveQuestion,
   type MockPartKey,
 } from '../../../data/mockTests';
+import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
 import type { MascotMood } from '../../../types/app';
 import { MockAudioPlayer } from './MockAudioPlayer';
 import { MockQuestionCard } from './MockQuestionCard';
@@ -31,6 +38,7 @@ import {
 
 interface PartPracticeModeProps {
   onMascotMood?: (mood: MascotMood, message?: string) => void;
+  onCompactHeaderChange?: (compact: boolean) => void;
 }
 
 const PART_CARDS: {
@@ -75,13 +83,20 @@ const PART_CARDS: {
   },
 ];
 
-export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
+export function PartPracticeMode({
+  onMascotMood,
+  onCompactHeaderChange,
+}: PartPracticeModeProps) {
   const { addXp, completeNode, recordMistake, openAiTutorWithPrompt } = useApp();
 
   const [selectedTestId, setSelectedTestId] = useState<string>(MOCK_TESTS[0]?.id ?? '');
   const [selectedPart, setSelectedPart] = useState<MockPartKey>('vocabulary');
   const [practiceStyle, setPracticeStyle] = useState<'untimed' | 'timed'>('untimed');
+  const [viewLayout, setViewLayout] = useState<'single' | 'list'>('single');
+  const [showPickerPanel, setShowPickerPanel] = useState<boolean>(false);
 
+  const [activeIdx, setActiveIdx] = useState<number>(0);
+  const [focusedOptionIndex, setFocusedOptionIndex] = useState<number | null>(null);
   const [answers, setAnswers] = useState<ExamAnswersState>(EMPTY_EXAM_ANSWERS);
   const [instantCheckedIds, setInstantCheckedIds] = useState<Record<string, boolean>>({});
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -94,6 +109,14 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
     Object.fromEntries(CTD2_WRITING_RUBRIC.map((c) => [c.id, c.defaultPoints]))
   );
 
+  const isSingleCardDrill =
+    viewLayout === 'single' && selectedPart === 'vocabulary' && !showPickerPanel;
+
+  useEffect(() => {
+    onCompactHeaderChange?.(isSingleCardDrill);
+    return () => onCompactHeaderChange?.(false);
+  }, [isSingleCardDrill, onCompactHeaderChange]);
+
   const activeTest = useMemo(
     () => MOCK_TESTS.find((t) => t.id === selectedTestId) ?? MOCK_TESTS[0],
     [selectedTestId]
@@ -104,6 +127,8 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
   const resetSession = (nextPart = selectedPart, nextStyle = practiceStyle) => {
     setAnswers(EMPTY_EXAM_ANSWERS);
     setInstantCheckedIds({});
+    setActiveIdx(0);
+    setFocusedOptionIndex(null);
     setIsSubmitted(false);
     const meta = PART_CARDS.find((p) => p.key === nextPart) ?? PART_CARDS[1];
     setSecondsLeft(meta.suggestedMins * 60);
@@ -139,6 +164,8 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
     return [];
   }, [activeTest, selectedPart]);
 
+  const currentQuestion = partQuestions[activeIdx] ?? partQuestions[0];
+
   const gradedMap = useMemo(() => {
     const map: Record<string, GradedQuestionResult> = {};
     if (!activeTest) return map;
@@ -169,6 +196,150 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
     };
   }, [partQuestions, gradedMap]);
 
+  const goToQuestionIdx = useCallback(
+    (nextIdx: number) => {
+      if (partQuestions.length === 0) return;
+      const clamped = Math.max(0, Math.min(partQuestions.length - 1, nextIdx));
+      setActiveIdx(clamped);
+      setFocusedOptionIndex(null);
+      if (!(viewLayout === 'single' && selectedPart === 'vocabulary')) {
+        const targetQ = partQuestions[clamped];
+        if (targetQ) {
+          window.setTimeout(() => {
+            document
+              .getElementById(`mock-q-${targetQ.id}`)
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 40);
+        }
+      }
+    },
+    [partQuestions, viewLayout, selectedPart]
+  );
+
+  const handleInstantCheckQuestion = useCallback(
+    (questionId: string, overrideOptionIdx?: number) => {
+      if (!activeTest) return;
+      setInstantCheckedIds((prev) => ({ ...prev, [questionId]: true }));
+      const q = partQuestions.find((item) => item.id === questionId);
+      const effectiveAnswers =
+        overrideOptionIdx !== undefined
+          ? {
+              ...answers,
+              mcqAnswers: { ...answers.mcqAnswers, [questionId]: overrideOptionIdx },
+            }
+          : answers;
+      const res = q
+        ? gradeSingleObjectiveQuestion(q, effectiveAnswers, activeTest.code)
+        : gradedMap[questionId];
+      if (res) {
+        res.mistakesToRecord.forEach((m) => recordMistake(m));
+        if (res.isFullyCorrect) {
+          addXp(5);
+          onMascotMood?.('cheer', 'Chuẩn xác! +5 XP');
+        }
+      }
+    },
+    [activeTest, partQuestions, answers, gradedMap, recordMistake, addXp, onMascotMood]
+  );
+
+  const handleSelectMcq = useCallback(
+    (questionId: string, optionIdx: number) => {
+      const qIndex = partQuestions.findIndex((item) => item.id === questionId);
+      if (qIndex >= 0) setActiveIdx(qIndex);
+      setFocusedOptionIndex(optionIdx);
+
+      setAnswers((prev) => ({
+        ...prev,
+        mcqAnswers: { ...prev.mcqAnswers, [questionId]: optionIdx },
+      }));
+      // Reset instant check when user picks a different option before final submit so 1st Enter checks cleanly
+      if (!isSubmitted && instantCheckedIds[questionId]) {
+        setInstantCheckedIds((prev) => ({ ...prev, [questionId]: false }));
+      }
+    },
+    [partQuestions, isSubmitted, instantCheckedIds]
+  );
+
+  const isChoiceQuestion = Boolean(currentQuestion && currentQuestion.type !== 'cloze');
+  const currentOptionCount =
+    currentQuestion && currentQuestion.type !== 'cloze' ? currentQuestion.options.length : 0;
+  const isCurrentChecked = Boolean(
+    isSubmitted || (currentQuestion && instantCheckedIds[currentQuestion.id])
+  );
+  const currentOptionLayout =
+    viewLayout === 'single' && selectedPart === 'vocabulary' && currentOptionCount <= 4
+      ? 'grid-2x2'
+      : 'list';
+
+  // Global Keyboard Shortcuts for Part-by-Part Practice (ignored inside Essay <textarea> & Cloze <input>!)
+  useStudyShortcuts({
+    enabled: selectedPart !== 'writing' && partQuestions.length > 0,
+    allowEnterInInputs: false,
+    optionNavigation:
+      isChoiceQuestion && currentOptionCount > 0
+        ? {
+            count: currentOptionCount,
+            layout: currentOptionLayout,
+            focusedIndex: focusedOptionIndex,
+            onFocusChange: setFocusedOptionIndex,
+            locked: isCurrentChecked,
+          }
+        : undefined,
+    onSelectOption: (optIdx) => {
+      if (isSubmitted || !currentQuestion || currentQuestion.type === 'cloze') return;
+      if (optIdx >= 0 && optIdx < currentQuestion.options.length) {
+        handleSelectMcq(currentQuestion.id, optIdx);
+      }
+    },
+    onPrev: () => goToQuestionIdx(activeIdx - 1),
+    onNext: () => goToQuestionIdx(activeIdx + 1),
+    onSpace: () => {
+      if (!currentQuestion || currentQuestion.type === 'cloze' || isCurrentChecked) return;
+      if (focusedOptionIndex !== null && focusedOptionIndex < currentQuestion.options.length) {
+        handleSelectMcq(currentQuestion.id, focusedOptionIndex);
+        if (practiceStyle === 'untimed') {
+          handleInstantCheckQuestion(currentQuestion.id, focusedOptionIndex);
+        }
+      }
+    },
+    onEnter: () => {
+      if (!currentQuestion) return;
+      if (practiceStyle === 'untimed' && !isSubmitted) {
+        const alreadyChecked = Boolean(instantCheckedIds[currentQuestion.id]);
+        if (!alreadyChecked) {
+          if (currentQuestion.type !== 'cloze') {
+            if (
+              focusedOptionIndex !== null &&
+              focusedOptionIndex < currentQuestion.options.length
+            ) {
+              handleSelectMcq(currentQuestion.id, focusedOptionIndex);
+              handleInstantCheckQuestion(currentQuestion.id, focusedOptionIndex);
+              return;
+            }
+            if (typeof answers.mcqAnswers[currentQuestion.id] !== 'number') {
+              return;
+            }
+          }
+          handleInstantCheckQuestion(currentQuestion.id);
+        } else {
+          goToQuestionIdx(activeIdx + 1);
+        }
+      } else {
+        if (
+          !isSubmitted &&
+          currentQuestion.type !== 'cloze' &&
+          focusedOptionIndex !== null &&
+          focusedOptionIndex < currentQuestion.options.length &&
+          answers.mcqAnswers[currentQuestion.id] !== focusedOptionIndex
+        ) {
+          handleSelectMcq(currentQuestion.id, focusedOptionIndex);
+          return;
+        }
+        goToQuestionIdx(activeIdx + 1);
+      }
+    },
+  });
+
   if (!activeTest) {
     return (
       <div className="rounded-2xl border border-rose-200 bg-white p-6 text-sm text-slate-600">
@@ -176,29 +347,6 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
       </div>
     );
   }
-
-  const handleSelectMcq = (questionId: string, optionIdx: number) => {
-    setAnswers((prev) => ({
-      ...prev,
-      mcqAnswers: { ...prev.mcqAnswers, [questionId]: optionIdx },
-    }));
-    if (practiceStyle === 'untimed') {
-      setInstantCheckedIds((prev) => ({ ...prev, [questionId]: true }));
-      const q = partQuestions.find((item) => item.id === questionId);
-      if (q && (q.type === 'mcq' || q.type === 'tfng')) {
-        if (optionIdx !== q.correctIndex) {
-          const tempRes = gradeSingleObjectiveQuestion(
-            q,
-            { ...answers, mcqAnswers: { ...answers.mcqAnswers, [questionId]: optionIdx } },
-            activeTest.code
-          );
-          tempRes.mistakesToRecord.forEach((m) => recordMistake(m));
-        } else {
-          addXp(5);
-        }
-      }
-    }
-  };
 
   const handleChangeCloze = (questionId: string, blankId: string, value: string) => {
     const key = `${questionId}::${blankId}`;
@@ -208,14 +356,11 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
     }));
   };
 
-  const handleInstantCheckQuestion = (questionId: string) => {
-    setInstantCheckedIds((prev) => ({ ...prev, [questionId]: true }));
-    const res = gradedMap[questionId];
-    if (res) {
-      res.mistakesToRecord.forEach((m) => recordMistake(m));
-      if (res.isFullyCorrect) {
-        onMascotMood?.('cheer', 'Chuẩn xác! Giữ vững phong độ nhé!');
-      }
+  const handleFocusQuestion = (questionId: string) => {
+    const idx = partQuestions.findIndex((q) => q.id === questionId);
+    if (idx >= 0 && idx !== activeIdx) {
+      setActiveIdx(idx);
+      setFocusedOptionIndex(null);
     }
   };
 
@@ -242,62 +387,192 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
     );
   };
 
+  const progressPct =
+    partQuestions.length > 0
+      ? Math.round(((activeIdx + 1) / partQuestions.length) * 100)
+      : 100;
+
   return (
-    <div className="space-y-5">
-      {/* Selector Card: Pick Mock Test JSON + Pick Part + Untimed vs Timed */}
-      <div className="rounded-3xl border border-rose-200 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] border border-[#FDBA74] px-3 py-0.5 text-xs font-extrabold text-[#C2410C]">
-              <Zap className="h-3.5 w-3.5 text-[#FB923C]" />
-              Part-by-Part Focused Drill • +60 XP
-            </span>
-            <h2 className="mt-1 text-lg sm:text-xl font-black text-slate-900">
-              Luyện Lẻ Từng Part Theo Đề Mẫu KTHP
-            </h2>
+    <div className="space-y-3.5">
+      {/* Compact Single-Row Control Toolbar + Collapsible Full Picker */}
+      <div
+        className={`${
+          selectedPart === 'listening' ? 'relative z-10' : 'sticky top-16 z-20'
+        } relative overflow-hidden rounded-2xl border border-rose-200 bg-white/95 px-3.5 py-2.5 shadow-sm backdrop-blur-md`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Left: Quick Test Dropdown + Part Pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={activeTest.id}
+              onChange={(e) => {
+                setSelectedTestId(e.target.value);
+                resetSession(selectedPart, practiceStyle);
+              }}
+              aria-label="Chọn đề thi thử"
+              className="rounded-xl border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-extrabold text-rose-800 outline-none focus:border-rose-400 cursor-pointer"
+            >
+              {MOCK_TESTS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.code}: {t.title}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+              {PART_CARDS.map((p) => {
+                const Icon = p.icon;
+                const active = selectedPart === p.key;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPart(p.key);
+                      resetSession(p.key, practiceStyle);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-extrabold transition cursor-pointer ${
+                      active
+                        ? 'bg-emerald-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:bg-white'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{p.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedPart === 'vocabulary' && (
+              <div className="hidden sm:flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewLayout('single')}
+                  title="Chế độ 1 câu không cuộn trang"
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold cursor-pointer ${
+                    viewLayout === 'single'
+                      ? 'bg-rose-500 text-white'
+                      : 'text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  <RectangleHorizontal className="h-3.5 w-3.5" />
+                  <span>1 câu</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewLayout('list')}
+                  title="Xem toàn bộ danh sách"
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold cursor-pointer ${
+                    viewLayout === 'list'
+                      ? 'bg-rose-500 text-white'
+                      : 'text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  <LayoutList className="h-3.5 w-3.5" />
+                  <span>Danh sách</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Mode Toggle: Untimed Instant vs Timed */}
-          <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1">
+          {/* Right: Untimed/Timed Toggle + Actions */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setPracticeStyle('untimed');
+                  setTimerRunning(false);
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition cursor-pointer ${
+                  practiceStyle === 'untimed'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+              >
+                <Sparkles className="h-3 w-3" />
+                <span>Tức thì</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPracticeStyle('timed');
+                  setSecondsLeft(activePartMeta.suggestedMins * 60);
+                  setTimerRunning(!isSubmitted);
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition cursor-pointer ${
+                  practiceStyle === 'timed'
+                    ? 'bg-rose-500 text-white'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+              >
+                <Clock className="h-3 w-3" />
+                <span>
+                  {practiceStyle === 'timed'
+                    ? formatClock(secondsLeft)
+                    : `${activePartMeta.suggestedMins}p`}
+                </span>
+              </button>
+            </div>
+
+            {isSubmitted && selectedPart !== 'writing' && (
+              <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-100 px-2.5 py-1 text-xs font-black text-emerald-800">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {partSummary.earned}/{partSummary.max}đ
+              </span>
+            )}
+
             <button
               type="button"
-              onClick={() => {
-                setPracticeStyle('untimed');
-                setTimerRunning(false);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                practiceStyle === 'untimed'
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-white'
-              }`}
+              onClick={() => resetSession(selectedPart, practiceStyle)}
+              title="Làm lại Part này"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Không bấm giờ (Chấm tức thì)</span>
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
+
+            {!isSubmitted && (
+              <button
+                type="button"
+                onClick={handleSubmitPart}
+                className="inline-flex items-center gap-1 rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-extrabold text-white shadow-2xs hover:bg-rose-600 cursor-pointer"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>{selectedPart === 'writing' ? 'Mở Bài Mẫu' : 'Nộp Part'}</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => {
-                setPracticeStyle('timed');
-                setSecondsLeft(activePartMeta.suggestedMins * 60);
-                setTimerRunning(!isSubmitted);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                practiceStyle === 'timed'
-                  ? 'bg-rose-500 text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-white'
-              }`}
+              onClick={() => setShowPickerPanel((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#FDBA74] bg-[#FFF7ED] px-2.5 py-1.5 text-xs font-bold text-[#C2410C] hover:bg-orange-100/70 cursor-pointer"
             >
-              <Clock className="h-3.5 w-3.5" />
-              <span>Bấm giờ ({activePartMeta.suggestedMins}p)</span>
+              <Zap className="h-3 w-3 text-[#FB923C]" />
+              <span className="hidden md:inline">Chi tiết đề</span>
+              {showPickerPanel ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
             </button>
           </div>
         </div>
 
-        {/* Step 1: Choose Test JSON */}
-        <div>
-          <div className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
-            1. Chọn đề thi trong kho JSON ({MOCK_TESTS.length} đề hiện có)
+        {/* 3px Bottom Progress Line */}
+        {selectedPart !== 'writing' && (
+          <div className="absolute inset-x-0 bottom-0 h-[3px] bg-rose-100">
+            <div
+              className="h-full bg-gradient-to-r from-rose-500 to-emerald-500 transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
           </div>
+        )}
+      </div>
+
+      {/* Expandable Detailed Test & Part Cards Drawer */}
+      {showPickerPanel && (
+        <div className="rounded-2xl border border-rose-200 bg-white p-4 shadow-xs space-y-3">
           <div className="grid gap-2.5 md:grid-cols-3">
             {MOCK_TESTS.map((t) => {
               const active = t.id === activeTest.id;
@@ -308,8 +583,9 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
                   onClick={() => {
                     setSelectedTestId(t.id);
                     resetSession(selectedPart, practiceStyle);
+                    setShowPickerPanel(false);
                   }}
-                  className={`rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                  className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
                     active
                       ? 'border-rose-500 bg-rose-50/70 ring-1 ring-rose-300'
                       : 'border-slate-200 bg-slate-50/50 hover:border-rose-300 hover:bg-white'
@@ -330,130 +606,32 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
             })}
           </div>
         </div>
-
-        {/* Step 2: Choose Part 1 / 2 / 3 / 4 */}
-        <div>
-          <div className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
-            2. Chọn Part muốn luyện tập trung
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            {PART_CARDS.map((p) => {
-              const Icon = p.icon;
-              const active = selectedPart === p.key;
-              return (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => {
-                    setSelectedPart(p.key);
-                    resetSession(p.key, practiceStyle);
-                  }}
-                  className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition cursor-pointer ${
-                    active
-                      ? 'border-emerald-500 bg-emerald-50/80 ring-1 ring-emerald-300'
-                      : 'border-slate-200 bg-white hover:border-emerald-300'
-                  }`}
-                >
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                      active ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-extrabold uppercase text-emerald-700">
-                      {p.label} • {p.points}đ
-                    </div>
-                    <div className="text-xs sm:text-sm font-bold text-slate-900">
-                      {p.shortTitle}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Action Strip (sticky in Parts 2-4; yields top-16 slot to sticky MockAudioPlayer in Part 1 Listening) */}
-      <div
-        className={`${
-          selectedPart === 'listening' ? 'relative z-10' : 'sticky top-16 z-20'
-        } flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur-md`}
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="rounded-xl bg-rose-50 px-3 py-1 text-xs font-extrabold text-rose-700 border border-rose-200">
-            {activeTest.code} • {activePartMeta.label}: {activePartMeta.shortTitle}
-          </span>
-          {practiceStyle === 'timed' && (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-xs font-black ${
-                secondsLeft <= 60
-                  ? 'bg-rose-100 text-rose-700 animate-pulse'
-                  : 'bg-slate-100 text-slate-800'
-              }`}
-            >
-              <Clock className="h-3.5 w-3.5 text-rose-500" />
-              {formatClock(secondsLeft)}
-            </span>
-          )}
-          {isSubmitted && selectedPart !== 'writing' && (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Kết quả: {partSummary.earned} / {partSummary.max} điểm ({partSummary.correctSub}/
-              {partSummary.totalSub} ý đúng)
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => resetSession(selectedPart, practiceStyle)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Làm lại Part này</span>
-          </button>
-
-          {!isSubmitted && (
-            <button
-              type="button"
-              onClick={handleSubmitPart}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-rose-600 cursor-pointer"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              <span>
-                {selectedPart === 'writing'
-                  ? 'Nộp bài & Mở Bài Mẫu + Rubric 30đ'
-                  : `Chấm tổng kết ${activePartMeta.label}`}
-              </span>
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* PART 1: LISTENING */}
       {selectedPart === 'listening' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {activeTest.parts.listening.sections.map((sec) => (
-            <div key={sec.id} className="space-y-4">
+            <div key={sec.id} className="space-y-3.5">
               <MockAudioPlayer
                 section={sec}
                 unlockTranscript={isSubmitted || practiceStyle === 'untimed'}
               />
-              <div className="space-y-3.5">
+              <div className="space-y-3">
                 {sec.questions.map((q) => (
                   <MockQuestionCard
                     key={q.id}
                     question={q}
                     answers={answers}
+                    isCurrent={currentQuestion?.id === q.id}
+                    focusedOptionIndex={currentQuestion?.id === q.id ? focusedOptionIndex : null}
                     showReview={isSubmitted}
                     gradedResult={gradedMap[q.id]}
                     allowInstantCheck={practiceStyle === 'untimed'}
                     isInstantChecked={Boolean(instantCheckedIds[q.id])}
+                    onFocusQuestion={handleFocusQuestion}
                     onInstantCheck={handleInstantCheckQuestion}
+                    onNextQuestion={() => goToQuestionIdx(activeIdx + 1)}
                     onSelectMcq={handleSelectMcq}
                     onChangeCloze={handleChangeCloze}
                     onToggleFlag={(qId) =>
@@ -468,94 +646,87 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
               </div>
             </div>
           ))}
+          <ShortcutHintBar
+            items={['[↑↓←→] Di chuyển', '[A–D / 1–4] Chọn', '[Enter] Xác nhận / Tiếp theo']}
+          />
         </div>
       )}
 
-      {/* PART 2: VOCABULARY */}
+      {/* PART 2: VOCABULARY (Zero-Scroll Single Card Drill OR Full List) */}
       {selectedPart === 'vocabulary' && (
-        <div className="space-y-3.5">
-          {activeTest.parts.vocabulary.questions.map((q) => (
-            <MockQuestionCard
-              key={q.id}
-              question={q}
-              answers={answers}
-              showReview={isSubmitted}
-              gradedResult={gradedMap[q.id]}
-              allowInstantCheck={practiceStyle === 'untimed'}
-              isInstantChecked={Boolean(instantCheckedIds[q.id])}
-              onInstantCheck={handleInstantCheckQuestion}
-              onSelectMcq={handleSelectMcq}
-              onChangeCloze={handleChangeCloze}
-              onToggleFlag={(qId) =>
-                setAnswers((prev) => ({
-                  ...prev,
-                  flaggedIds: { ...prev.flaggedIds, [qId]: !prev.flaggedIds[qId] },
-                }))
-              }
-              onAskAi={openAiTutorWithPrompt}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* PART 3: READING (SPLIT-SCREEN) */}
-      {selectedPart === 'reading' && (
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <div className="lg:sticky lg:top-32 max-h-[76vh] overflow-y-auto rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div>
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
-                    Reading Passage • Bôi đen từ bất kỳ để tra nghĩa
-                  </span>
-                  <h3 className="text-base font-black text-slate-900">
-                    {activeTest.parts.reading.passage.title}
-                  </h3>
-                </div>
+        <>
+          {viewLayout === 'single' && currentQuestion ? (
+            <div className="mx-auto max-w-4xl space-y-2.5">
+              <div className="flex items-center justify-between gap-2 px-1">
                 <button
                   type="button"
-                  onClick={() => setReadingFontLg((v) => !v)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  disabled={activeIdx === 0}
+                  onClick={() => goToQuestionIdx(activeIdx - 1)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
                 >
-                  Cỡ chữ: {readingFontLg ? 'Lớn' : 'Vừa'}
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Trước</span>
+                </button>
+
+                <div className="flex flex-wrap items-center justify-center gap-1">
+                  {partQuestions.map((q, idx) => {
+                    const hasAns = typeof answers.mcqAnswers[q.id] === 'number';
+                    const checked = isSubmitted || Boolean(instantCheckedIds[q.id]);
+                    const ok = gradedMap[q.id]?.isFullyCorrect;
+                    let dotCls = 'bg-white border-slate-300 text-slate-600';
+                    if (checked) {
+                      dotCls = ok
+                        ? 'bg-emerald-500 border-emerald-500 text-white'
+                        : 'bg-rose-500 border-rose-500 text-white';
+                    } else if (hasAns) {
+                      dotCls = 'bg-emerald-100 border-emerald-400 text-emerald-900';
+                    }
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveIdx(idx);
+                          setFocusedOptionIndex(null);
+                        }}
+                        className={`h-6 w-6 rounded-md border text-[11px] font-extrabold transition cursor-pointer ${dotCls} ${
+                          idx === activeIdx ? 'ring-2 ring-rose-500 ring-offset-1' : ''
+                        }`}
+                      >
+                        {idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={activeIdx >= partQuestions.length - 1}
+                  onClick={() => goToQuestionIdx(activeIdx + 1)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  <span>Tiếp</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
 
-              <div className="mt-4 space-y-4">
-                {activeTest.parts.reading.passage.paragraphs.map((para) => (
-                  <div key={para.id}>
-                    <span className="mb-1 inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                      {para.label}
-                    </span>
-                    <p
-                      className={`leading-relaxed text-slate-800 ${
-                        readingFontLg ? 'text-base' : 'text-sm'
-                      }`}
-                    >
-                      {para.text}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              {activeTest.parts.reading.passage.source && (
-                <p className="mt-4 border-t border-slate-100 pt-2 text-[11px] italic text-slate-400 break-words">
-                  {activeTest.parts.reading.passage.source}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="lg:col-span-6 space-y-3.5">
-            {activeTest.parts.reading.questions.map((q) => (
               <MockQuestionCard
-                key={q.id}
-                question={q}
+                question={currentQuestion}
                 answers={answers}
+                isCurrent
+                focusedOptionIndex={focusedOptionIndex}
+                compactGrid
                 showReview={isSubmitted}
-                gradedResult={gradedMap[q.id]}
+                gradedResult={gradedMap[currentQuestion.id]}
                 allowInstantCheck={practiceStyle === 'untimed'}
-                isInstantChecked={Boolean(instantCheckedIds[q.id])}
+                isInstantChecked={Boolean(instantCheckedIds[currentQuestion.id])}
+                onFocusQuestion={handleFocusQuestion}
                 onInstantCheck={handleInstantCheckQuestion}
+                onNextQuestion={
+                  activeIdx < partQuestions.length - 1
+                    ? () => goToQuestionIdx(activeIdx + 1)
+                    : undefined
+                }
                 onSelectMcq={handleSelectMcq}
                 onChangeCloze={handleChangeCloze}
                 onToggleFlag={(qId) =>
@@ -566,8 +737,125 @@ export function PartPracticeMode({ onMascotMood }: PartPracticeModeProps) {
                 }
                 onAskAi={openAiTutorWithPrompt}
               />
-            ))}
+
+              <ShortcutHintBar
+                items={['[↑↓←→] Di chuyển', '[A–D / 1–4] Chọn', '[Enter] Xác nhận / Tiếp theo']}
+              />
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {activeTest.parts.vocabulary.questions.map((q) => (
+                <MockQuestionCard
+                  key={q.id}
+                  question={q}
+                  answers={answers}
+                  isCurrent={currentQuestion?.id === q.id}
+                  focusedOptionIndex={currentQuestion?.id === q.id ? focusedOptionIndex : null}
+                  showReview={isSubmitted}
+                  gradedResult={gradedMap[q.id]}
+                  allowInstantCheck={practiceStyle === 'untimed'}
+                  isInstantChecked={Boolean(instantCheckedIds[q.id])}
+                  onFocusQuestion={handleFocusQuestion}
+                  onInstantCheck={handleInstantCheckQuestion}
+                  onNextQuestion={() => goToQuestionIdx(activeIdx + 1)}
+                  onSelectMcq={handleSelectMcq}
+                  onChangeCloze={handleChangeCloze}
+                  onToggleFlag={(qId) =>
+                    setAnswers((prev) => ({
+                      ...prev,
+                      flaggedIds: { ...prev.flaggedIds, [qId]: !prev.flaggedIds[qId] },
+                    }))
+                  }
+                  onAskAi={openAiTutorWithPrompt}
+                />
+              ))}
+              <ShortcutHintBar
+                items={['[↑↓←→] Di chuyển', '[A–D / 1–4] Chọn', '[Enter] Xác nhận / Tiếp theo']}
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* PART 3: READING (SPLIT-SCREEN) */}
+      {selectedPart === 'reading' && (
+        <div className="space-y-3">
+          <div className="grid gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <div className="lg:sticky lg:top-28 max-h-[76vh] overflow-y-auto rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
+                      Reading Passage • Bôi đen từ bất kỳ để tra nghĩa
+                    </span>
+                    <h3 className="text-base font-black text-slate-900">
+                      {activeTest.parts.reading.passage.title}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReadingFontLg((v) => !v)}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Cỡ chữ: {readingFontLg ? 'Lớn' : 'Vừa'}
+                  </button>
+                </div>
+
+                <div className="mt-4 space-y-4">
+                  {activeTest.parts.reading.passage.paragraphs.map((para) => (
+                    <div key={para.id}>
+                      <span className="mb-1 inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                        {para.label}
+                      </span>
+                      <p
+                        className={`leading-relaxed text-slate-800 ${
+                          readingFontLg ? 'text-base' : 'text-sm'
+                        }`}
+                      >
+                        {para.text}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                {activeTest.parts.reading.passage.source && (
+                  <p className="mt-4 border-t border-slate-100 pt-2 text-[11px] italic text-slate-400 break-words">
+                    {activeTest.parts.reading.passage.source}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 space-y-3">
+              {activeTest.parts.reading.questions.map((q) => (
+                <MockQuestionCard
+                  key={q.id}
+                  question={q}
+                  answers={answers}
+                  isCurrent={currentQuestion?.id === q.id}
+                  focusedOptionIndex={currentQuestion?.id === q.id ? focusedOptionIndex : null}
+                  showReview={isSubmitted}
+                  gradedResult={gradedMap[q.id]}
+                  allowInstantCheck={practiceStyle === 'untimed'}
+                  isInstantChecked={Boolean(instantCheckedIds[q.id])}
+                  onFocusQuestion={handleFocusQuestion}
+                  onInstantCheck={handleInstantCheckQuestion}
+                  onNextQuestion={() => goToQuestionIdx(activeIdx + 1)}
+                  onSelectMcq={handleSelectMcq}
+                  onChangeCloze={handleChangeCloze}
+                  onToggleFlag={(qId) =>
+                    setAnswers((prev) => ({
+                      ...prev,
+                      flaggedIds: { ...prev.flaggedIds, [qId]: !prev.flaggedIds[qId] },
+                    }))
+                  }
+                  onAskAi={openAiTutorWithPrompt}
+                />
+              ))}
+            </div>
           </div>
+          <ShortcutHintBar
+            items={['[↑↓←→] Di chuyển', '[A–D / 1–4] Chọn', '[Enter] Xác nhận / Tiếp theo']}
+          />
         </div>
       )}
 

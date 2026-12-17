@@ -22,6 +22,7 @@ interface CustomAudioPlayerProps {
   title: string;
   durationHint?: string; // e.g. "02:52"
   segmentRequest?: SegmentPlayRequest | null;
+  replayRequest?: number;
   onSegmentEnd?: () => void;
 }
 
@@ -49,6 +50,7 @@ export function CustomAudioPlayer({
   title,
   durationHint,
   segmentRequest,
+  replayRequest,
   onSegmentEnd,
 }: CustomAudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -108,6 +110,26 @@ export function CustomAudioPlayer({
       .then(() => setIsPlaying(true))
       .catch(() => setIsPlaying(false));
   }, [segmentRequest, playbackRate]);
+
+  // Handle external shortcut replay request ('R' / 'Alt+R')
+  useEffect(() => {
+    if (!replayRequest) return;
+    const audio = audioRef.current;
+    if (!audio) return;
+    activeEndSecRef.current = null;
+    if (loopA !== null && loopB !== null) {
+      audio.currentTime = loopA;
+    } else if (audio.ended || audio.currentTime < 3) {
+      audio.currentTime = 0;
+    } else {
+      audio.currentTime = Math.max(0, audio.currentTime - 5);
+    }
+    audio.playbackRate = playbackRate;
+    audio
+      .play()
+      .then(() => setIsPlaying(true))
+      .catch(() => setAudioError(true));
+  }, [replayRequest, loopA, loopB, playbackRate]);
 
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
@@ -220,7 +242,7 @@ export function CustomAudioPlayer({
     loopB !== null ? Math.min(100, Math.max(0, (loopB / effectiveDuration) * 100)) : null;
 
   return (
-    <div className="rounded-2xl bg-gradient-to-br from-sky-950 via-slate-900 to-emerald-950 text-white p-4 sm:p-5 shadow-lg shadow-sky-900/15 border border-sky-400/25">
+    <div className="rounded-2xl bg-gradient-to-br from-sky-950 via-slate-900 to-emerald-950 text-white p-3.5 sm:p-4 shadow-lg shadow-sky-900/15 border border-sky-400/25">
       <audio
         ref={audioRef}
         src={audioUrl}

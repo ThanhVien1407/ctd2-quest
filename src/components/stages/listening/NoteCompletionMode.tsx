@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,12 +10,14 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
+import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
 import type { NoteBlankItem, NoteCompletionExercise } from './types';
 
 interface NoteCompletionModeProps {
   unit: 2 | 4 | 6;
   exercises: NoteCompletionExercise[];
   preferExtraFirst?: boolean;
+  onReplayTrackAudio: () => void;
   onRecordMistake: (payload: {
     unit: number;
     questionType: string;
@@ -32,7 +34,6 @@ interface NoteCompletionModeProps {
 export function countAcademicWords(input: string): number {
   const trimmed = input.trim();
   if (!trimmed) return 0;
-  // Hyphenated compounds like "non-expert", "data-driven", "ad-supported" count as 1 word in IELTS/CTD2
   return trimmed.split(/\s+/).filter(Boolean).length;
 }
 
@@ -74,6 +75,7 @@ export function NoteCompletionMode({
   unit,
   exercises,
   preferExtraFirst = false,
+  onReplayTrackAudio,
   onRecordMistake,
   onCompleteExercise,
   onUnlockTranscript,
@@ -89,6 +91,8 @@ export function NoteCompletionMode({
   const [ttsRate, setTtsRate] = useState<number>(0.95);
   const [showMiniTranscript, setShowMiniTranscript] = useState(false);
 
+  const blankRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
   useEffect(() => {
     setActiveIdx(preferExtraFirst && exercises.length > 1 ? 1 : 0);
   }, [exercises, preferExtraFirst]);
@@ -96,16 +100,29 @@ export function NoteCompletionMode({
   const exercise = exercises[Math.min(activeIdx, exercises.length - 1)] || exercises[0];
   const allBlanks = useMemo(() => (exercise ? collectAllBlanks(exercise) : []), [exercise]);
 
+  const focusFirstBlank = useCallback(
+    (blanks: NoteBlankItem[]) => {
+      const firstId = blanks[0]?.id;
+      if (!firstId) return;
+      setFocusedBlankId(firstId);
+      window.requestAnimationFrame(() => {
+        blankRefs.current[firstId]?.focus({ preventScroll: true });
+      });
+    },
+    []
+  );
+
+  // Reset & auto-focus first blank whenever exercise changes
   useEffect(() => {
     setAnswers({});
     setSubmitted(false);
-    setFocusedBlankId(null);
     setShowMiniTranscript(false);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
     setIsSpeakingTts(false);
-  }, [exercise?.id]);
+    focusFirstBlank(allBlanks);
+  }, [exercise?.id, allBlanks, focusFirstBlank]);
 
   useEffect(() => {
     return () => {
@@ -114,6 +131,112 @@ export function NoteCompletionMode({
       }
     };
   }, []);
+
+  const handleToggleTtsLecture = useCallback(() => {
+    if (
+      !exercise?.ttsLectureScript ||
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window)
+    ) {
+      return;
+    }
+    if (isSpeakingTts) {
+      window.speechSynthesis.cancel();
+      setIsSpeakingTts(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(exercise.ttsLectureScript);
+    utter.lang = 'en-US';
+    utter.rate = ttsRate;
+    utter.onend = () => setIsSpeakingTts(false);
+    utter.onerror = () => setIsSpeakingTts(false);
+    setIsSpeakingTts(true);
+    window.speechSynthesis.speak(utter);
+  }, [exercise?.ttsLectureScript, isSpeakingTts, ttsRate]);
+
+  const handleSubmit = useCallback(() => {
+    if (!exercise || submitted) return;
+    setSubmitted(true);
+
+    let correctCount = 0;
+    for (const b of allBlanks) {
+      const userVal = answers[b.id] || '';
+      const ok = isBlankCorrect(userVal, b, exercise.maxWords);
+      if (ok) {
+        correctCount++;
+      } else {
+        const afterFormatted = b.afterText
+          ? /^[.,;:!?)]/.test(b.afterText)
+            ? b.afterText
+            : ` ${b.afterText}`
+          : '';
+        const promptText = `${b.beforeText ? `${b.beforeText} ` : ''}(${b.number}) ______${afterFormatted}`.trim();
+        onRecordMistake({
+          unit,
+          questionType: `Listening Note Completion (${exercise.ruleLabel})`,
+          prompt: promptText,
+          userAnswer: userVal.trim() || '(Bỏ trống)',
+          correctAnswer: b.displayAnswer,
+          explanation: b.explanationVi,
+        });
+      }
+    }
+
+    const pct = allBlanks.length > 0 ? Math.round((correctCount / allBlanks.length) * 100) : 100;
+    const xp = Math.max(15, correctCount * 6);
+    onCompleteExercise(pct, xp);
+    if (exercise.ttsLectureScript) {
+      setShowMiniTranscript(true);
+    }
+    onUnlockTranscript();
+  }, [
+    allBlanks,
+    answers,
+    exercise,
+    onCompleteExercise,
+    onRecordMistake,
+    onUnlockTranscript,
+    submitted,
+    unit,
+  ]);
+
+  const handleReset = useCallback(() => {
+    setAnswers({});
+    setSubmitted(false);
+    setShowMiniTranscript(false);
+    focusFirstBlank(allBlanks);
+  }, [allBlanks, focusFirstBlank]);
+
+  // Global Shortcuts:
+  // Enter inside a blank moves focus to next blank, or submits on last blank; when submitted, Enter moves to next set or resets!
+  // R / Alt+R replays TTS mini-lecture or main track audio
+  useStudyShortcuts({
+    enabled: Boolean(exercise),
+    onEnter: () => {
+      if (!submitted) {
+        const idx = allBlanks.findIndex((b) => b.id === focusedBlankId);
+        if (idx >= 0 && idx < allBlanks.length - 1) {
+          const nextBlank = allBlanks[idx + 1];
+          setFocusedBlankId(nextBlank.id);
+          blankRefs.current[nextBlank.id]?.focus();
+        } else {
+          handleSubmit();
+        }
+      } else if (activeIdx < exercises.length - 1) {
+        setActiveIdx((i) => i + 1);
+      } else {
+        handleReset();
+      }
+    },
+    onReplayAudio: () => {
+      if (exercise?.ttsLectureScript) {
+        handleToggleTtsLecture();
+      } else {
+        onReplayTrackAudio();
+      }
+    },
+  });
 
   if (!exercise) return null;
 
@@ -130,64 +253,16 @@ export function NoteCompletionMode({
       allBlanks[0]?.id;
     if (!targetId) return;
     setAnswers((prev) => ({ ...prev, [targetId]: word }));
-  };
 
-  const handleToggleTtsLecture = () => {
-    if (!exercise.ttsLectureScript || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      return;
-    }
-    if (isSpeakingTts) {
-      window.speechSynthesis.cancel();
-      setIsSpeakingTts(false);
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(exercise.ttsLectureScript);
-    utter.lang = 'en-US';
-    utter.rate = ttsRate;
-    utter.onend = () => setIsSpeakingTts(false);
-    utter.onerror = () => setIsSpeakingTts(false);
-    setIsSpeakingTts(true);
-    window.speechSynthesis.speak(utter);
-  };
-
-  const handleSubmit = () => {
-    if (submitted) return;
-    setSubmitted(true);
-
-    let correctCount = 0;
-    for (const b of allBlanks) {
-      const userVal = answers[b.id] || '';
-      const ok = isBlankCorrect(userVal, b, exercise.maxWords);
-      if (ok) {
-        correctCount++;
-      } else {
-        onRecordMistake({
-          unit,
-          questionType: `Listening Note Completion (${exercise.ruleLabel})`,
-          prompt: `${b.beforeText} (${b.number}) ______ ${b.afterText}`.trim(),
-          userAnswer: userVal.trim() || '(Bỏ trống)',
-          correctAnswer: b.displayAnswer,
-          explanation: b.explanationVi,
-        });
-      }
-    }
-
-    const pct = allBlanks.length > 0 ? Math.round((correctCount / allBlanks.length) * 100) : 100;
-    const xp = Math.max(15, correctCount * 6);
-    onCompleteExercise(pct, xp);
-    if (!exercise.ttsLectureScript) {
-      onUnlockTranscript();
+    // Auto-advance focus to next empty blank for fast word-bank clicking
+    const currIdx = allBlanks.findIndex((b) => b.id === targetId);
+    const nextBlank = allBlanks.slice(currIdx + 1).find((b) => !(answers[b.id] || '').trim());
+    if (nextBlank) {
+      setFocusedBlankId(nextBlank.id);
+      blankRefs.current[nextBlank.id]?.focus({ preventScroll: true });
     } else {
-      setShowMiniTranscript(true);
-      onUnlockTranscript();
+      blankRefs.current[targetId]?.focus({ preventScroll: true });
     }
-  };
-
-  const handleReset = () => {
-    setAnswers({});
-    setSubmitted(false);
-    setShowMiniTranscript(false);
   };
 
   const correctCount = submitted
@@ -212,9 +287,12 @@ export function NoteCompletionMode({
             {blank.number}
           </span>
           <input
+            ref={(el) => {
+              blankRefs.current[blank.id] = el;
+            }}
             type="text"
             value={val}
-            disabled={submitted}
+            readOnly={submitted}
             onFocus={() => setFocusedBlankId(blank.id)}
             onChange={(e) => handleInputChange(blank.id, e.target.value)}
             placeholder={`(${blank.number}) ...`}
@@ -238,7 +316,6 @@ export function NoteCompletionMode({
             ))}
         </span>
 
-        {/* Real-time Word-Count Rule Validator Badge */}
         {!submitted && isOverLimit && (
           <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[11px] font-bold text-amber-800 shadow-xs">
             <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
@@ -248,7 +325,6 @@ export function NoteCompletionMode({
           </span>
         )}
 
-        {/* Graded Feedback Pill */}
         {isWrong && (
           <span className="mt-1 inline-flex flex-wrap items-center gap-1.5 text-xs">
             <span className="rounded-md bg-emerald-100 border border-emerald-300 px-2 py-0.5 font-bold text-emerald-800">
@@ -261,8 +337,7 @@ export function NoteCompletionMode({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Sub-exercise switcher if track has Textbook / LMS Extra sets */}
+    <div className="space-y-3.5">
       {exercises.length > 1 && (
         <div className="flex flex-wrap items-center gap-2">
           {exercises.map((ex, idx) => {
@@ -272,7 +347,7 @@ export function NoteCompletionMode({
                 key={ex.id}
                 type="button"
                 onClick={() => setActiveIdx(idx)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold border transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold border transition-all cursor-pointer ${
                   active
                     ? 'bg-sky-600 text-white border-sky-600 shadow-sm shadow-sky-600/25'
                     : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-sky-700'
@@ -293,10 +368,10 @@ export function NoteCompletionMode({
       )}
 
       {/* Instruction & Rule Validator Banner */}
-      <div className="rounded-2xl bg-white border border-sky-200 p-4 shadow-xs">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="rounded-2xl bg-white border border-sky-200 p-3.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex flex-wrap items-center gap-2 mb-1">
+            <div className="flex flex-wrap items-center gap-2 mb-0.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 text-sky-800 border border-sky-300 px-2.5 py-0.5 text-xs font-extrabold">
                 Giới hạn: {exercise.ruleLabel}
               </span>
@@ -313,13 +388,12 @@ export function NoteCompletionMode({
             <p className="text-sm font-semibold text-slate-800">{exercise.instructionEn}</p>
           </div>
 
-          {/* Optional TTS Mini-Lecture Audio Bar for LMS Extra / Textbook 3rd Ed scripts */}
           {exercise.ttsLectureScript && (
-            <div className="flex items-center gap-2 rounded-xl bg-sky-50 border border-sky-200 px-3 py-2">
+            <div className="flex items-center gap-2 rounded-xl bg-sky-50 border border-sky-200 px-2.5 py-1.5">
               <button
                 type="button"
                 onClick={handleToggleTtsLecture}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
                   isSpeakingTts
                     ? 'bg-rose-500 text-white shadow-xs'
                     : 'bg-sky-600 hover:bg-sky-500 text-white shadow-xs'
@@ -328,12 +402,12 @@ export function NoteCompletionMode({
                 {isSpeakingTts ? (
                   <>
                     <Square className="w-3.5 h-3.5 fill-current" />
-                    <span>Dừng đọc bài giảng</span>
+                    <span>Dừng đọc</span>
                   </>
                 ) : (
                   <>
                     <Volume2 className="w-3.5 h-3.5" />
-                    <span>Phát Audio Mini-Lecture này</span>
+                    <span>Phát Mini-Lecture</span>
                   </>
                 )}
               </button>
@@ -343,7 +417,7 @@ export function NoteCompletionMode({
                     key={r}
                     type="button"
                     onClick={() => setTtsRate(r)}
-                    className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer ${
                       ttsRate === r
                         ? 'bg-sky-200 text-sky-900'
                         : 'text-slate-500 hover:bg-sky-100'
@@ -357,10 +431,9 @@ export function NoteCompletionMode({
           )}
         </div>
 
-        {/* Optional Word Bank */}
         {exercise.wordBank && exercise.wordBank.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-slate-100">
-            <p className="text-xs font-bold text-slate-500 mb-2">
+          <div className="mt-2.5 pt-2.5 border-t border-slate-100">
+            <p className="text-xs font-bold text-slate-500 mb-1.5">
               Hộp từ gợi ý LMS (nhấn để điền nhanh vào ô đang chọn):
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -390,7 +463,7 @@ export function NoteCompletionMode({
       </div>
 
       {/* Structured Academic Notes Card */}
-      <div className="rounded-2xl bg-white border border-emerald-200/80 p-5 sm:p-6 shadow-sm space-y-5">
+      <div className="rounded-2xl bg-white border border-emerald-200/80 p-4 sm:p-5 shadow-sm space-y-4">
         {exercise.sections.map((section, sIdx) => (
           <div key={sIdx} className="space-y-2.5">
             <div className="flex flex-wrap items-baseline gap-2 border-b border-slate-100 pb-1.5">
@@ -402,7 +475,7 @@ export function NoteCompletionMode({
               )}
             </div>
 
-            <ul className="space-y-3 pl-1">
+            <ul className="space-y-2.5 pl-1">
               {section.items.map((item, iIdx) => {
                 if (item.type === 'text') {
                   return (
@@ -418,6 +491,11 @@ export function NoteCompletionMode({
 
                 if (item.type === 'blank') {
                   const b = item.blank;
+                  const afterFormatted = b.afterText
+                    ? /^[.,;:!?)]/.test(b.afterText)
+                      ? b.afterText
+                      : ` ${b.afterText}`
+                    : '';
                   return (
                     <li
                       key={b.id}
@@ -425,9 +503,9 @@ export function NoteCompletionMode({
                     >
                       <span className="mt-2.5 w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
                       <div className="flex-1">
-                        <span>{b.beforeText} </span>
+                        {b.beforeText ? <span>{b.beforeText} </span> : null}
                         {renderInlineBlank(b)}
-                        <span> {b.afterText}</span>
+                        {afterFormatted ? <span>{afterFormatted}</span> : null}
 
                         {submitted && (
                           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-200/70">
@@ -442,7 +520,6 @@ export function NoteCompletionMode({
                   );
                 }
 
-                // multi-blank paragraph / note bullet
                 const blanksInRow = item.segments
                   .filter((s): s is { kind: 'blank'; blank: NoteBlankItem } => s.kind === 'blank')
                   .map((s) => s.blank);
@@ -469,7 +546,9 @@ export function NoteCompletionMode({
                             key={b.id}
                             className="text-xs text-slate-600 bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/60 leading-normal"
                           >
-                            <span className="font-extrabold text-sky-700">({b.number}) {b.displayAnswer}:</span>{' '}
+                            <span className="font-extrabold text-sky-700">
+                              ({b.number}) {b.displayAnswer}:
+                            </span>{' '}
                             {b.explanationVi}
                           </div>
                         ))}
@@ -484,11 +563,11 @@ export function NoteCompletionMode({
       </div>
 
       {/* Action & Score Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-sky-200 p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-sky-200 px-4 py-3 shadow-xs">
         {submitted ? (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div
-              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-extrabold ${
+              className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-extrabold ${
                 correctCount === allBlanks.length
                   ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                   : 'bg-sky-100 text-sky-900 border border-sky-300'
@@ -496,7 +575,7 @@ export function NoteCompletionMode({
             >
               <Sparkles className="w-4 h-4" />
               <span>
-                Kết quả: {correctCount}/{allBlanks.length} câu đúng (
+                Kết quả: {correctCount}/{allBlanks.length} đúng (
                 {Math.round((correctCount / Math.max(1, allBlanks.length)) * 100)}%)
               </span>
             </div>
@@ -504,7 +583,7 @@ export function NoteCompletionMode({
               <button
                 type="button"
                 onClick={() => setShowMiniTranscript((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 px-3 py-2 text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 px-3 py-1.5 text-xs font-bold cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>{showMiniTranscript ? 'Ẩn bản dịch bài này' : 'Xem bản dịch EN–VI bài này'}</span>
@@ -513,7 +592,7 @@ export function NoteCompletionMode({
           </div>
         ) : (
           <p className="text-xs text-slate-500 font-medium">
-            Điền từ vào các ô trống rồi nhấn <strong>Nộp bài &amp; Mở Transcript</strong> để chấm điểm và xem từ khóa.
+            Nhấn <strong>Enter</strong> để nhảy sang ô trống tiếp theo, hoặc nhấn lần nữa ở ô cuối để chấm bài.
           </p>
         )}
 
@@ -526,26 +605,26 @@ export function NoteCompletionMode({
                 allBlanks.map((b) => `(${b.number}) ${b.displayAnswer}: ${b.explanationVi}`).join('\n')
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
           >
             <HelpCircle className="w-3.5 h-3.5 text-sky-600" />
-            <span>Hỏi AI Tutor</span>
+            <span>Hỏi Foxy AI</span>
           </button>
 
           {submitted ? (
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 text-xs font-bold shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white px-4 py-1.5 text-xs font-bold shadow-sm transition-all cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Làm lại bài này</span>
+              <span>Làm lại</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={handleSubmit}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:from-sky-600 hover:to-emerald-600 text-white px-4 py-2.5 text-xs sm:text-sm font-extrabold shadow-md shadow-sky-500/20 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:from-sky-600 hover:to-emerald-600 text-white px-4 py-2 text-xs sm:text-sm font-extrabold shadow-md shadow-sky-500/20 transition-all cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Nộp bài &amp; Mở Transcript</span>
@@ -554,13 +633,19 @@ export function NoteCompletionMode({
         </div>
       </div>
 
-      {/* Inline Bilingual Mini-Transcript for LMS Extra / Textbook 3rd Ed sets */}
+      <ShortcutHintBar
+        items={[
+          'Enter: Sang ô trống tiếp theo / Nộp bài',
+          'Alt+R (đang gõ) hoặc R: Phát lại Audio',
+        ]}
+      />
+
       {submitted && showMiniTranscript && exercise.bilingualMiniTranscript && (
-        <div className="rounded-2xl bg-sky-50/70 border border-sky-200 p-4 sm:p-5 space-y-3 select-text">
+        <div className="rounded-2xl bg-sky-50/70 border border-sky-200 p-4 space-y-2.5 select-text">
           <h5 className="text-xs font-extrabold uppercase tracking-wider text-sky-800">
             Transcript Song Ngữ Bài Giảng ({exercise.title}) — Bôi đen từ bất kỳ để tra nghĩa!
           </h5>
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {exercise.bilingualMiniTranscript.map((p, idx) => (
               <div
                 key={idx}

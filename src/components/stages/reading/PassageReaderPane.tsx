@@ -335,9 +335,9 @@ export function PassageReaderPane({
   const isHighlighterActive = tool !== 'off';
 
   return (
-    <section className="flex flex-col rounded-3xl bg-white border border-emerald-200/90 shadow-md shadow-emerald-950/5 overflow-hidden lg:h-[calc(100vh-180px)] lg:min-h-[620px]">
+    <section className="flex flex-col rounded-2xl bg-white border border-emerald-200/90 shadow-md shadow-emerald-950/5 overflow-hidden h-[calc(100dvh-172px)] min-h-[420px] lg:h-[calc(100vh-146px)] lg:min-h-[440px]">
       {/* Sticky Top Reader Toolbar */}
-      <div className="border-b border-emerald-100 bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/60 px-4 py-3 space-y-2.5">
+      <div className="border-b border-emerald-100 bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/60 px-3.5 py-2 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white tracking-wide">

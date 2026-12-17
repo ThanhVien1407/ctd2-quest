@@ -4,6 +4,7 @@ import { Flame, Play, RotateCcw, Timer, Trophy, Zap } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { VOCAB_ITEMS, type VocabItem } from '../../../data/vocabData';
 import { useApp } from '../../../context/AppContext';
+import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
 import { shuffleArray, speakEnglish } from './speechUtils';
 
 const BEST_TIME_STORAGE_KEY = 'ctd2_vocab_match_best_v1';
@@ -19,8 +20,10 @@ interface MatchTile {
 
 interface MatchingGameModeProps {
   items: VocabItem[];
+  deckResetKey: string;
   activeUnitNodeId?: string;
   filterKey: string;
+  onProgressChange?: (current: number, total: number) => void;
 }
 
 function loadBestTimes(): Record<string, number> {
@@ -33,7 +36,13 @@ function loadBestTimes(): Record<string, number> {
   }
 }
 
-export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: MatchingGameModeProps) {
+export function MatchingGameMode({
+  items,
+  deckResetKey,
+  activeUnitNodeId,
+  filterKey,
+  onProgressChange,
+}: MatchingGameModeProps) {
   const { addXp, completeNode, setMascot } = useApp();
 
   const [pairTarget, setPairTarget] = useState<6 | 8>(6);
@@ -111,7 +120,14 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
 
   useEffect(() => {
     startNewRound(pairTarget);
-  }, [pairTarget, startNewRound]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deckResetKey, pairTarget]);
+
+  const totalPairs = tiles.length / 2;
+
+  useEffect(() => {
+    onProgressChange?.(matchedPairIds.length, totalPairs);
+  }, [matchedPairIds.length, onProgressChange, totalPairs]);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -120,6 +136,16 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
     }, 100);
     return () => window.clearInterval(id);
   }, [isRunning]);
+
+  useStudyShortcuts({
+    enabled: true,
+    onEnter: () => {
+      if (isFinished) startNewRound(pairTarget);
+    },
+    onReplayAudio: () => {
+      if (selectedTile) speakEnglish(selectedTile.wordForAudio, 'en-US');
+    },
+  });
 
   const handleTileClick = (tile: MatchTile) => {
     if (!isRunning || isFinished) return;
@@ -139,7 +165,6 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
       return;
     }
 
-    // Must match EN with VI of same pairId
     if (selectedTile.pairId === tile.pairId && selectedTile.kind !== tile.kind) {
       const nextMatched = [...matchedPairIds, tile.pairId];
       const nextCombo = combo + 1;
@@ -151,7 +176,6 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
       setMaxCombo(nextMaxCombo);
       speakEnglish(tile.wordForAudio, 'en-US');
 
-      const totalPairs = tiles.length / 2;
       if (nextMatched.length === totalPairs) {
         const finalMs = Math.round(performance.now() - startTimeRef.current);
         setElapsedMs(finalMs);
@@ -175,79 +199,80 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
           }
           setMascot('party', `Kỷ lục mới ${(finalMs / 1000).toFixed(1)}s! +${xpReward} XP`);
         } else {
-          setMascot('celebrate', `Hoàn thành ghép cặp! Combo tối đa x${nextMaxCombo}!`);
+          setMascot('celebrate', `Hoàn thành ghép cặp! Combo x${nextMaxCombo}!`);
         }
 
         try {
           confetti({
-            particleCount: 70,
-            spread: 75,
+            particleCount: 65,
+            spread: 70,
             origin: { y: 0.65 },
-            colors: ['#6366F1', '#10B981', '#F59E0B'],
+            colors: ['#6366F1', '#10B981', '#FB923C'],
           });
         } catch {
           // Ignore confetti errors
         }
       }
     } else {
-      // Mismatch
       setWrongTileIds([selectedTile.tileId, tile.tileId]);
       setCombo(0);
       window.setTimeout(() => {
         setWrongTileIds([]);
         setSelectedTile(null);
-      }, 520);
+      }, 450);
     }
   };
 
-  const totalPairs = tiles.length / 2;
   const formattedTime = (elapsedMs / 1000).toFixed(1);
 
   return (
-    <div className="space-y-4">
-      {/* Scoreboard & Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-white p-3.5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-1.5 font-mono text-sm font-extrabold text-indigo-700">
-            <Timer className="h-4 w-4" />
+    <div className="mx-auto flex w-full max-w-5xl flex-col justify-center gap-2">
+      {/* Compact Scoreboard & Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-100 bg-white px-3 py-1.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 font-mono font-extrabold text-indigo-700">
+            <Timer className="h-3.5 w-3.5" />
             {formattedTime}s
           </div>
 
           <motion.div
             key={combo}
-            initial={{ scale: 0.9 }}
-            animate={{ scale: combo >= 2 ? 1.07 : 1 }}
-            className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold ${
+            initial={{ scale: 0.92 }}
+            animate={{ scale: combo >= 2 ? 1.06 : 1 }}
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-extrabold ${
               combo >= 3
-                ? 'bg-amber-500 text-white shadow-xs'
+                ? 'bg-[#FB923C] text-white'
                 : combo >= 1
-                  ? 'bg-amber-100 text-amber-800'
+                  ? 'bg-[#FFF7ED] text-[#C2410C]'
                   : 'bg-slate-100 text-slate-500'
             }`}
           >
             <Flame className="h-3.5 w-3.5" />
-            Combo x{combo}
+            x{combo}
           </motion.div>
 
-          <span className="text-xs font-semibold text-slate-600">
-            Đã ghép: <strong>{matchedPairIds.length}</strong>/{totalPairs}
-          </span>
-
           {currentBestMs && (
-            <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-              <Trophy className="h-3.5 w-3.5 text-emerald-500" />
-              Kỷ lục: {(currentBestMs / 1000).toFixed(1)}s
+            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 font-bold text-emerald-700">
+              <Trophy className="h-3 w-3 text-emerald-500" />
+              {(currentBestMs / 1000).toFixed(1)}s
+            </span>
+          )}
+
+          {isFinished && (
+            <span className="inline-flex items-center gap-1 font-extrabold text-emerald-700">
+              <Zap className="h-3.5 w-3.5 fill-emerald-500" />
+              Xong! Combo đỉnh x{maxCombo}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs font-bold">
+        <div className="flex items-center gap-1.5">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold">
             <button
               type="button"
               onClick={() => setPairTarget(6)}
-              className={`rounded-lg px-2.5 py-1 transition ${
-                pairTarget === 6 ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+              className={`rounded-md px-2 py-0.5 transition ${
+                pairTarget === 6 ? 'bg-indigo-600 text-white' : 'text-slate-600'
               }`}
             >
               6 cặp
@@ -255,8 +280,8 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
             <button
               type="button"
               onClick={() => setPairTarget(8)}
-              className={`rounded-lg px-2.5 py-1 transition ${
-                pairTarget === 8 ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+              className={`rounded-md px-2 py-0.5 transition ${
+                pairTarget === 8 ? 'bg-indigo-600 text-white' : 'text-slate-600'
               }`}
             >
               8 cặp
@@ -266,45 +291,20 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
           <button
             type="button"
             onClick={() => startNewRound(pairTarget)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100"
+            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
+              isFinished
+                ? 'bg-emerald-600 text-white shadow-2xs hover:bg-emerald-700'
+                : 'border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+            }`}
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            {isFinished ? <Play className="h-3 w-3 fill-white" /> : <RotateCcw className="h-3 w-3" />}
             Ván mới
           </button>
         </div>
       </div>
 
-      {/* Victory Banner */}
-      {isFinished && (
-        <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-white to-indigo-50 p-5 shadow-sm"
-        >
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-700">
-              <Zap className="h-4 w-4 fill-emerald-500 text-emerald-600" />
-              Hoàn tất {totalPairs} cặp từ vựng CTD2!
-            </div>
-            <p className="text-xs text-slate-600 sm:text-sm">
-              Thời gian: <strong>{formattedTime} giây</strong> • Combo cao nhất:{' '}
-              <strong>x{maxCombo}</strong>
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => startNewRound(pairTarget)}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-indigo-700"
-          >
-            <Play className="h-4 w-4 fill-white" />
-            Chơi tiếp ván mới
-          </button>
-        </motion.div>
-      )}
-
-      {/* Matching Grid */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+      {/* Zero-Scroll 3-col Mobile / 4-col Desktop Matching Grid */}
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 md:grid-cols-4">
         {tiles.map((tile) => {
           const isMatched = matchedPairIds.includes(tile.pairId);
           const isSelected = selectedTile?.tileId === tile.tileId;
@@ -318,17 +318,17 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
               onClick={() => handleTileClick(tile)}
               animate={
                 isWrong
-                  ? { x: [0, -6, 6, -4, 4, 0] }
+                  ? { x: [0, -5, 5, -3, 3, 0] }
                   : isMatched
-                    ? { scale: 0.96, opacity: 0.45 }
+                    ? { scale: 0.96, opacity: 0.42 }
                     : { scale: 1, opacity: 1 }
               }
-              transition={{ duration: 0.28 }}
-              className={`flex min-h-[104px] flex-col justify-between rounded-2xl border-2 p-3.5 text-left transition ${
+              transition={{ duration: 0.24 }}
+              className={`flex min-h-[58px] flex-col justify-between rounded-2xl border-2 p-2 text-left transition will-change-transform sm:min-h-[76px] sm:p-2.5 ${
                 isMatched
                   ? 'border-emerald-300 bg-emerald-50/70 text-emerald-800 line-through'
                   : isWrong
-                    ? 'border-rose-400 bg-rose-50 text-rose-900 shadow-sm'
+                    ? 'border-rose-400 bg-rose-50 text-rose-900'
                     : isSelected
                       ? 'border-indigo-600 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-200'
                       : tile.kind === 'en'
@@ -338,24 +338,26 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
             >
               <div className="flex items-center justify-between">
                 <span
-                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                  className={`rounded px-1.5 py-0.2 text-[9px] font-extrabold uppercase sm:text-[10px] ${
                     tile.kind === 'en'
                       ? 'bg-indigo-100 text-indigo-700'
                       : 'bg-emerald-100 text-emerald-700'
                   }`}
                 >
-                  {tile.kind === 'en' ? 'EN Term' : 'Nghĩa Việt'}
+                  {tile.kind === 'en' ? 'EN' : 'VI'}
                 </span>
                 {tile.subText && (
-                  <span className="text-[10px] font-semibold text-slate-400">{tile.subText}</span>
+                  <span className="hidden text-[10px] font-semibold text-slate-400 sm:inline">
+                    {tile.subText}
+                  </span>
                 )}
               </div>
 
               <p
-                className={`mt-2 leading-snug ${
+                className={`mt-1 line-clamp-3 leading-tight ${
                   tile.kind === 'en'
-                    ? 'text-sm font-extrabold text-slate-900 sm:text-base'
-                    : 'text-xs font-semibold text-slate-700 sm:text-[13px]'
+                    ? 'text-xs font-extrabold text-slate-900 sm:text-sm'
+                    : 'text-[11px] font-semibold text-slate-700 sm:text-xs'
                 }`}
               >
                 {tile.text}
@@ -364,6 +366,14 @@ export function MatchingGameMode({ items, activeUnitNodeId, filterKey }: Matchin
           );
         })}
       </div>
+
+      <ShortcutHintBar
+        items={[
+          'Click 2 thẻ Anh – Việt tương ứng để ghép cặp',
+          'R: Nghe từ đang chọn',
+          'Enter: Ván mới (khi hoàn thành)',
+        ]}
+      />
     </div>
   );
 }

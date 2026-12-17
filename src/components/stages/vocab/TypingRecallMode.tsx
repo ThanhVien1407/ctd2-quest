@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -14,6 +14,7 @@ import {
 import confetti from 'canvas-confetti';
 import { createClozeSentence, type VocabItem } from '../../../data/vocabData';
 import { useApp } from '../../../context/AppContext';
+import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
 import {
   buildLetterHint,
   normalizeVocabText,
@@ -23,10 +24,17 @@ import {
 
 interface TypingRecallModeProps {
   items: VocabItem[];
+  deckResetKey: string;
   activeUnitNodeId?: string;
+  onProgressChange?: (current: number, total: number) => void;
 }
 
-export function TypingRecallMode({ items, activeUnitNodeId }: TypingRecallModeProps) {
+export function TypingRecallMode({
+  items,
+  deckResetKey,
+  activeUnitNodeId,
+  onProgressChange,
+}: TypingRecallModeProps) {
   const { addXp, completeNode, recordMistake, saveWord, savedWords, setMascot } = useApp();
 
   const [deck, setDeck] = useState<VocabItem[]>(() => shuffleArray(items));
@@ -46,13 +54,22 @@ export function TypingRecallMode({ items, activeUnitNodeId }: TypingRecallModePr
     setStatus('answering');
     setStreak(0);
     setCorrectCount(0);
-  }, [items]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deckResetKey]);
 
   useEffect(() => {
+    onProgressChange?.(deck.length > 0 ? index + 1 : 0, deck.length);
+  }, [deck.length, index, onProgressChange]);
+
+  // Auto-focus <input> on every new word
+  useEffect(() => {
     if (status === 'answering') {
-      inputRef.current?.focus();
+      const id = window.requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
+      return () => window.cancelAnimationFrame(id);
     }
-  }, [index, status]);
+  }, [index, status, deck]);
 
   const currentItem = deck[index];
 
@@ -76,153 +93,177 @@ export function TypingRecallMode({ items, activeUnitNodeId }: TypingRecallModePr
     );
   }, [currentItem, savedWords]);
 
+  const checkAnswer = useCallback(
+    (giveUp = false) => {
+      if (!currentItem || status !== 'answering') return;
+
+      const expected = normalizeVocabText(currentItem.word);
+      const typed = normalizeVocabText(input);
+      const isMatch = !giveUp && typed.length > 0 && typed === expected;
+
+      speakEnglish(currentItem.word, 'en-US');
+
+      if (isMatch) {
+        const nextStreak = streak + 1;
+        const nextCorrect = correctCount + 1;
+        setStatus('correct');
+        setStreak(nextStreak);
+        setCorrectCount(nextCorrect);
+        const xpGain = hintLevel === 0 ? 8 : 5;
+        addXp(xpGain, `Gõ chuẩn "${currentItem.word}"`);
+
+        if (nextStreak > 0 && nextStreak % 5 === 0) {
+          setMascot('celebrate', `Chuỗi ${nextStreak} từ gõ chuẩn liên tiếp!`);
+          try {
+            confetti({ particleCount: 40, spread: 55, origin: { y: 0.7 } });
+          } catch {
+            // Ignore confetti errors
+          }
+        }
+        if (activeUnitNodeId && nextCorrect >= Math.min(8, deck.length)) {
+          completeNode(activeUnitNodeId, currentItem.isCoreExamUnit ? 60 : 50);
+        }
+      } else {
+        setStatus('wrong');
+        setStreak(0);
+        recordMistake({
+          stage: 'vocab',
+          unit: currentItem.unit,
+          questionType: 'Typing Active Recall',
+          prompt: `${currentItem.meaningVi} (${currentItem.pos}) — ${clozeSentence}`,
+          userAnswer: giveUp ? '(Xem đáp án)' : input.trim() || '(Chưa nhập)',
+          correctAnswer: currentItem.word,
+          explanation: `${currentItem.word} ${currentItem.ipa}: ${currentItem.definitionEn}`,
+        });
+        setMascot('encourage', `Ghi nhớ chính tả "${currentItem.word}" nhé!`);
+      }
+    },
+    [
+      activeUnitNodeId,
+      addXp,
+      clozeSentence,
+      completeNode,
+      correctCount,
+      currentItem,
+      deck.length,
+      hintLevel,
+      input,
+      recordMistake,
+      setMascot,
+      status,
+      streak,
+    ]
+  );
+
+  const handleNext = useCallback(() => {
+    if (deck.length === 0) return;
+    setIndex((prev) => (prev + 1) % deck.length);
+    setInput('');
+    setHintLevel(0);
+    setStatus('answering');
+  }, [deck.length]);
+
+  const revealNextHint = useCallback(() => {
+    if (status !== 'answering') return;
+    setHintLevel((prev) => (prev === 0 ? 1 : 2));
+    inputRef.current?.focus();
+  }, [status]);
+
+  useStudyShortcuts({
+    enabled: Boolean(currentItem),
+    allowEnterInInputs: true,
+    onEnter: () => {
+      if (status === 'answering') {
+        checkAnswer(false);
+      } else {
+        handleNext();
+      }
+    },
+    onHint: revealNextHint,
+    onReplayAudio: () => {
+      if (currentItem) speakEnglish(currentItem.word, 'en-US');
+    },
+  });
+
   if (!currentItem || deck.length === 0) {
     return (
-      <div className="rounded-2xl border border-indigo-100 bg-white p-8 text-center text-slate-500">
+      <div className="mx-auto max-w-xl rounded-2xl border border-indigo-100 bg-white p-5 text-center text-sm text-slate-500">
         Không có từ vựng để luyện gõ từ. Hãy đổi bộ lọc!
       </div>
     );
   }
 
-  const checkAnswer = (giveUp = false) => {
-    if (status !== 'answering') return;
-
-    const expected = normalizeVocabText(currentItem.word);
-    const typed = normalizeVocabText(input);
-    const isMatch = !giveUp && typed.length > 0 && typed === expected;
-
-    speakEnglish(currentItem.word, 'en-US');
-
-    if (isMatch) {
-      const nextStreak = streak + 1;
-      const nextCorrect = correctCount + 1;
-      setStatus('correct');
-      setStreak(nextStreak);
-      setCorrectCount(nextCorrect);
-      const xpGain = hintLevel === 0 ? 8 : 5;
-      addXp(xpGain, `Gõ chuẩn "${currentItem.word}"`);
-
-      if (nextStreak > 0 && nextStreak % 5 === 0) {
-        setMascot('celebrate', `Chuỗi ${nextStreak} từ gõ chuẩn liên tiếp!`);
-        try {
-          confetti({ particleCount: 45, spread: 55, origin: { y: 0.7 } });
-        } catch {
-          // Ignore confetti errors
-        }
-      }
-      if (activeUnitNodeId && nextCorrect >= Math.min(8, deck.length)) {
-        completeNode(activeUnitNodeId, currentItem.isCoreExamUnit ? 60 : 50);
-      }
-    } else {
-      setStatus('wrong');
-      setStreak(0);
-      recordMistake({
-        stage: 'vocab',
-        unit: currentItem.unit,
-        questionType: 'Typing Active Recall',
-        prompt: `${currentItem.meaningVi} (${currentItem.pos}) — ${clozeSentence}`,
-        userAnswer: giveUp ? '(Bỏ qua / Xem đáp án)' : input.trim() || '(Chưa nhập)',
-        correctAnswer: currentItem.word,
-        explanation: `${currentItem.word} ${currentItem.ipa}: ${currentItem.definitionEn}`,
-      });
-      setMascot('encourage', `Ghi nhớ chính tả "${currentItem.word}" nhé! Đã lưu vào Ngân hàng lỗi sai.`);
-    }
-  };
-
-  const handleNext = () => {
-    setIndex((prev) => (prev + 1) % deck.length);
-    setInput('');
-    setHintLevel(0);
-    setStatus('answering');
-  };
-
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      {/* Header stats */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-white p-3.5 shadow-sm">
-        <div className="flex items-center gap-3 text-xs font-semibold">
-          <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-indigo-700">
-            Câu {index + 1} / {deck.length}
-          </span>
-          <span className="text-emerald-700">
-            Đúng: <strong>{correctCount}</strong>
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-amber-700">
-            <Flame className="h-3.5 w-3.5 text-amber-500" />
-            Streak: {streak}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setDeck(shuffleArray(items));
-            setIndex(0);
-            setInput('');
-            setHintLevel(0);
-            setStatus('answering');
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-        >
-          <Shuffle className="h-3.5 w-3.5" />
-          Đổi lượt từ
-        </button>
-      </div>
-
-      {/* Prompt Card */}
-      <div className="rounded-3xl border border-indigo-200 bg-white p-6 shadow-sm sm:p-7">
+    <div className="mx-auto flex w-full max-w-3xl flex-col justify-center gap-2.5">
+      <div className="rounded-3xl border border-indigo-200 bg-white p-4 shadow-sm sm:p-5">
+        {/* Compact Top Meta Row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+              className={`rounded-full px-2.5 py-0.5 font-bold ${
                 currentItem.isCoreExamUnit
                   ? 'bg-indigo-600 text-white'
                   : 'bg-emerald-100 text-emerald-800'
               }`}
             >
-              Unit {currentItem.unit}
+              U{currentItem.unit}
             </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
               {currentItem.pos}
             </span>
-            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
-              {wordStats.wordCount} từ • {wordStats.charCount} chữ cái
+            <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">
+              {wordStats.wordCount} từ • {wordStats.charCount} chữ
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-2.5 py-0.5 font-bold text-[#C2410C]">
+              <Flame className="h-3 w-3 text-[#FB923C]" />
+              {streak} • Đúng {correctCount}
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setHintLevel((prev) => (prev === 0 ? 1 : prev === 1 ? 2 : 2))}
-            disabled={status !== 'answering' || hintLevel === 2}
-            className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 transition hover:bg-amber-100 disabled:opacity-50"
-          >
-            <Lightbulb className="h-3.5 w-3.5" />
-            {hintLevel === 0 ? 'Gợi ý chữ đầu' : hintLevel === 1 ? 'Gợi ý thêm' : 'Đã mở tối đa gợi ý'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={revealNextHint}
+              disabled={status !== 'answering' || hintLevel === 2}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#FDBA74] bg-[#FFF7ED] px-2.5 py-1 text-xs font-bold text-[#C2410C] transition hover:bg-[#FFEDD5] disabled:opacity-45"
+            >
+              <Lightbulb className="h-3.5 w-3.5" />
+              {hintLevel === 0 ? 'Gợi ý' : hintLevel === 1 ? 'Gợi ý 2' : 'Đã gợi ý'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDeck(shuffleArray(items));
+                setIndex(0);
+                setInput('');
+                setHintLevel(0);
+                setStatus('answering');
+              }}
+              title="Trộn lượt từ"
+              className="rounded-xl border border-slate-200 bg-slate-50 p-1.5 text-slate-600 hover:bg-slate-100"
+            >
+              <Shuffle className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
         {/* Vietnamese Meaning */}
-        <div className="mt-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-500">
-            Nghĩa Tiếng Việt cần gõ sang Tiếng Anh
-          </p>
-          <h3 className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">
+        <div className="mt-2.5">
+          <h3 className="text-base font-black leading-snug text-slate-900 sm:text-xl">
             {currentItem.meaningVi}
           </h3>
-          <p className="mt-1 text-xs text-slate-500">{currentItem.definitionEn}</p>
+          <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{currentItem.definitionEn}</p>
         </div>
 
         {/* Cloze Sentence */}
-        <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
-            Ngữ cảnh điền khuyết (Cloze Context)
-          </p>
-          <p className="mt-1 text-sm font-medium leading-relaxed text-slate-800 sm:text-base">
+        <div className="mt-2.5 rounded-2xl border border-indigo-100 bg-indigo-50/50 px-3.5 py-2.5">
+          <p className="text-xs font-medium leading-relaxed text-slate-800 sm:text-sm">
             {clozeSentence.split('______').map((segment, i, arr) => (
               <React.Fragment key={i}>
                 {segment}
                 {i < arr.length - 1 && (
-                  <span className="mx-1 inline-block rounded-md border-b-2 border-indigo-500 bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-600">
+                  <span className="mx-1 inline-block rounded-md border-b-2 border-indigo-500 bg-white px-2 py-0.2 font-mono text-xs font-bold text-indigo-600">
                     {status === 'answering' ? '???' : currentItem.word}
                   </span>
                 )}
@@ -233,158 +274,151 @@ export function TypingRecallMode({ items, activeUnitNodeId }: TypingRecallModePr
 
         {/* Optional Letter Hint */}
         {hintLevel !== 0 && status === 'answering' && (
-          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2 font-mono text-sm font-bold tracking-wider text-amber-900">
+          <div className="mt-2 rounded-xl border border-[#FDBA74] bg-[#FFF7ED] px-3 py-1.5 font-mono text-xs font-bold tracking-wider text-[#9A3412] sm:text-sm">
             Gợi ý: {buildLetterHint(currentItem.word, hintLevel)}
           </div>
         )}
 
-        {/* Input Form */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (status === 'answering') {
-              checkAnswer(false);
-            } else {
-              handleNext();
-            }
-          }}
-          className="mt-5 space-y-3"
-        >
-          <div className="flex flex-col gap-2.5 sm:flex-row">
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              disabled={status !== 'answering'}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Gõ thuật ngữ tiếng Anh tại đây..."
-              autoComplete="off"
-              spellCheck={false}
-              className={`flex-1 rounded-2xl border-2 px-4 py-3 text-base font-semibold outline-none transition ${
-                status === 'correct'
-                  ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
-                  : status === 'wrong'
-                    ? 'border-rose-400 bg-rose-50 text-rose-900'
-                    : 'border-slate-200 bg-slate-50/60 text-slate-900 focus:border-indigo-500 focus:bg-white'
-              }`}
-            />
+        {/* Input Row (Uses readOnly instead of disabled when checked so 2nd Enter & R fire seamlessly) */}
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input
+            ref={inputRef}
+            type="text"
+            value={input}
+            readOnly={status !== 'answering'}
+            onChange={(e) => {
+              if (status === 'answering') setInput(e.target.value);
+            }}
+            placeholder="Gõ thuật ngữ tiếng Anh rồi nhấn Enter..."
+            autoComplete="off"
+            spellCheck={false}
+            className={`flex-1 rounded-2xl border-2 px-3.5 py-2.5 text-sm font-bold outline-none transition sm:text-base ${
+              status === 'correct'
+                ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
+                : status === 'wrong'
+                  ? 'border-rose-400 bg-rose-50 text-rose-900'
+                  : 'border-slate-200 bg-slate-50/70 text-slate-900 focus:border-indigo-500 focus:bg-white'
+            }`}
+          />
 
-            {status === 'answering' ? (
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  className="flex-1 rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 sm:flex-initial"
-                >
-                  Kiểm tra
-                </button>
-                <button
-                  type="button"
-                  onClick={() => checkAnswer(true)}
-                  title="Xem đáp án"
-                  className="inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  <Eye className="h-4 w-4" />
-                  Đáp án
-                </button>
-              </div>
-            ) : (
+          {status === 'answering' ? (
+            <div className="flex gap-1.5">
               <button
                 type="button"
-                onClick={handleNext}
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                onClick={() => checkAnswer(false)}
+                className="flex-1 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-2xs transition hover:bg-indigo-700 sm:flex-initial sm:text-sm"
               >
-                Từ tiếp theo
-                <ArrowRight className="h-4 w-4" />
+                Kiểm tra
               </button>
-            )}
-          </div>
-        </form>
+              <button
+                type="button"
+                onClick={() => checkAnswer(true)}
+                title="Xem đáp án"
+                className="inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Đáp án
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleNext}
+              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-2xs transition hover:bg-emerald-700 sm:text-sm"
+            >
+              Tiếp theo
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
+        </div>
 
-        {/* Feedback Reveal Panel */}
+        {/* Compact Inline Feedback Bar */}
         {status !== 'answering' && (
           <div
-            className={`mt-4 rounded-2xl border p-4 ${
+            className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 ${
               status === 'correct'
-                ? 'border-emerald-200 bg-emerald-50/80'
-                : 'border-rose-200 bg-rose-50/80'
+                ? 'border-emerald-200 bg-emerald-50/85'
+                : 'border-rose-200 bg-rose-50/85'
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {status === 'correct' ? (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                ) : (
-                  <XCircle className="h-5 w-5 text-rose-600" />
-                )}
-                <div>
-                  <span
-                    className={`text-sm font-extrabold ${
-                      status === 'correct' ? 'text-emerald-900' : 'text-rose-900'
-                    }`}
-                  >
-                    {status === 'correct' ? 'Chính xác tuyệt đối!' : 'Đáp án chuẩn:'}{' '}
-                  </span>
-                  <span className="text-base font-black text-indigo-700">{currentItem.word}</span>{' '}
-                  <span className="font-mono text-xs text-slate-600">{currentItem.ipa}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => speakEnglish(currentItem.word, 'en-GB')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                  UK
-                </button>
-                <button
-                  type="button"
-                  onClick={() => speakEnglish(currentItem.word, 'en-US')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-indigo-700"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                  US
-                </button>
-                {!isSaved && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      saveWord({
-                        word: currentItem.word,
-                        ipa: currentItem.ipa,
-                        pos: currentItem.pos,
-                        meaningVi: currentItem.meaningVi,
-                        example: currentItem.exampleEn,
-                        unit: currentItem.unit,
-                        source: status === 'wrong' ? 'mistake' : 'manual',
-                      })
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"
-                  >
-                    <Star className="h-3.5 w-3.5" />
-                    Lưu sổ từ
-                  </button>
-                )}
-              </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm">
+              {status === 'correct' ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <XCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              )}
+              <span
+                className={`font-extrabold ${
+                  status === 'correct' ? 'text-emerald-900' : 'text-rose-900'
+                }`}
+              >
+                {status === 'correct' ? 'Chính xác!' : 'Đáp án:'}
+              </span>
+              <span className="font-black text-indigo-700">{currentItem.word}</span>
+              <span className="font-mono text-xs text-slate-600">{currentItem.ipa}</span>
             </div>
 
-            {status === 'wrong' && (
+            <div className="flex items-center gap-1.5">
+              {status === 'wrong' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInput('');
+                    setStatus('answering');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-indigo-700 shadow-2xs hover:bg-indigo-50"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Gõ lại
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => {
-                  setInput('');
-                  setStatus('answering');
-                }}
-                className="mt-2.5 inline-flex items-center gap-1 text-xs font-bold text-indigo-700 hover:underline"
+                onClick={() => speakEnglish(currentItem.word, 'en-GB')}
+                className="rounded-lg border border-indigo-200 bg-white px-2 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Gõ lại ngay từ này cho nhớ tay
+                UK
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() => speakEnglish(currentItem.word, 'en-US')}
+                className="inline-flex items-center gap-0.5 rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-indigo-700"
+              >
+                <Volume2 className="h-3 w-3" />
+                US
+              </button>
+              {!isSaved && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    saveWord({
+                      word: currentItem.word,
+                      ipa: currentItem.ipa,
+                      pos: currentItem.pos,
+                      meaningVi: currentItem.meaningVi,
+                      example: currentItem.exampleEn,
+                      unit: currentItem.unit,
+                      source: status === 'wrong' ? 'mistake' : 'manual',
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#FDBA74] bg-[#FFF7ED] px-2 py-1 text-[11px] font-bold text-[#C2410C] hover:bg-[#FFEDD5]"
+                >
+                  <Star className="h-3 w-3" />
+                  Lưu
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
+
+      <ShortcutHintBar
+        items={[
+          'Enter: Kiểm tra (lần 1) → Qua từ mới (lần 2)',
+          'Alt+H / H: Gợi ý chữ',
+          'Alt+R / R: Nghe phát âm',
+        ]}
+      />
     </div>
   );
 }

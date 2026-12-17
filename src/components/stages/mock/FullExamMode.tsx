@@ -32,6 +32,7 @@ import {
   type MockPartKey,
   type MockTestDefinition,
 } from '../../../data/mockTests';
+import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
 import type { MascotMood } from '../../../types/app';
 import { MockAudioPlayer } from './MockAudioPlayer';
 import { MockQuestionCard } from './MockQuestionCard';
@@ -93,6 +94,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
   const [selectedTestId, setSelectedTestId] = useState<string>(MOCK_TESTS[0]?.id ?? '');
   const [activePart, setActivePart] = useState<MockPartKey>('listening');
   const [currentQuestionId, setCurrentQuestionId] = useState<string>('');
+  const [focusedOptionIndex, setFocusedOptionIndex] = useState<number | null>(null);
   const [answers, setAnswers] = useState<ExamAnswersState>(EMPTY_EXAM_ANSWERS);
 
   const [secondsLeft, setSecondsLeft] = useState<number>(60 * 60);
@@ -131,6 +133,27 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
     [listeningQuestions, vocabQuestions, readingQuestions]
   );
 
+  const orderedNavQuestions = useMemo(
+    () => [
+      ...listeningQuestions.map((q) => ({ part: 'listening' as const, question: q })),
+      ...vocabQuestions.map((q) => ({ part: 'vocabulary' as const, question: q })),
+      ...readingQuestions.map((q) => ({ part: 'reading' as const, question: q })),
+    ],
+    [listeningQuestions, vocabQuestions, readingQuestions]
+  );
+
+  // Keep currentQuestionId synchronized when switching parts
+  useEffect(() => {
+    if (activePart === 'writing') return;
+    const inPart = orderedNavQuestions.filter((item) => item.part === activePart);
+    if (inPart.length === 0) return;
+    const existsInPart = inPart.some((item) => item.question.id === currentQuestionId);
+    if (!existsInPart) {
+      setCurrentQuestionId(inPart[0].question.id);
+      setFocusedOptionIndex(null);
+    }
+  }, [activePart, orderedNavQuestions, currentQuestionId]);
+
   const writingScore30 = useMemo(() => {
     return CTD2_WRITING_RUBRIC.reduce((sum, c) => {
       const val = rubricScores[c.id] ?? 0;
@@ -152,12 +175,130 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
     [answers.flaggedIds]
   );
 
+  const jumpToQuestion = useCallback((part: MockPartKey, questionId?: string) => {
+    setActivePart(part);
+    setFocusedOptionIndex(null);
+    if (questionId) {
+      setCurrentQuestionId(questionId);
+      window.setTimeout(() => {
+        const el = document.getElementById(`mock-q-${questionId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 50);
+    } else {
+      window.scrollTo({ top: 140, behavior: 'smooth' });
+    }
+  }, []);
+
+  const stepExamQuestion = useCallback(
+    (delta: number) => {
+      if (orderedNavQuestions.length === 0) return;
+      if (activePart === 'writing') {
+        if (delta < 0) {
+          const lastRead = readingQuestions[readingQuestions.length - 1];
+          if (lastRead) jumpToQuestion('reading', lastRead.id);
+        }
+        return;
+      }
+
+      const curIdx = orderedNavQuestions.findIndex(
+        (item) => item.question.id === currentQuestionId
+      );
+      const baseIdx = curIdx >= 0 ? curIdx : 0;
+      const nextIdx = baseIdx + delta;
+
+      if (nextIdx < 0) return;
+      if (nextIdx >= orderedNavQuestions.length) {
+        jumpToQuestion('writing');
+        return;
+      }
+
+      const target = orderedNavQuestions[nextIdx];
+      jumpToQuestion(target.part, target.question.id);
+    },
+    [orderedNavQuestions, activePart, readingQuestions, currentQuestionId, jumpToQuestion]
+  );
+
+  const activeNavEntry = useMemo(() => {
+    if (activePart === 'writing') return undefined;
+    return (
+      orderedNavQuestions.find((item) => item.question.id === currentQuestionId) ??
+      orderedNavQuestions.find((item) => item.part === activePart)
+    );
+  }, [activePart, orderedNavQuestions, currentQuestionId]);
+
+  const activeChoiceQuestion =
+    activeNavEntry && activeNavEntry.question.type !== 'cloze'
+      ? activeNavEntry.question
+      : undefined;
+
+  // Global Keyboard Shortcuts in Live / Review Exam Room (ignored inside Part 4 Essay <textarea> & Note-taking <input>!)
+  useStudyShortcuts({
+    enabled: (roomPhase === 'live' || roomPhase === 'review') && !confirmSubmitOpen,
+    allowEnterInInputs: false,
+    optionNavigation: activeChoiceQuestion
+      ? {
+          count: activeChoiceQuestion.options.length,
+          layout: 'list',
+          focusedIndex: focusedOptionIndex,
+          onFocusChange: setFocusedOptionIndex,
+          locked: roomPhase === 'review',
+        }
+      : undefined,
+    onSelectOption: (optIdx) => {
+      if (roomPhase !== 'live' || !activeChoiceQuestion) return;
+      if (optIdx >= 0 && optIdx < activeChoiceQuestion.options.length) {
+        setCurrentQuestionId(activeChoiceQuestion.id);
+        setFocusedOptionIndex(optIdx);
+        setAnswers((prev) => ({
+          ...prev,
+          mcqAnswers: { ...prev.mcqAnswers, [activeChoiceQuestion.id]: optIdx },
+        }));
+      }
+    },
+    onPrev: () => stepExamQuestion(-1),
+    onNext: () => stepExamQuestion(1),
+    onSpace: () => {
+      if (roomPhase !== 'live' || !activeChoiceQuestion) return;
+      if (
+        focusedOptionIndex !== null &&
+        focusedOptionIndex < activeChoiceQuestion.options.length
+      ) {
+        setCurrentQuestionId(activeChoiceQuestion.id);
+        setAnswers((prev) => ({
+          ...prev,
+          mcqAnswers: { ...prev.mcqAnswers, [activeChoiceQuestion.id]: focusedOptionIndex },
+        }));
+      }
+    },
+    onEnter: () => {
+      if (activePart === 'writing') return;
+      if (
+        roomPhase === 'live' &&
+        activeChoiceQuestion &&
+        focusedOptionIndex !== null &&
+        focusedOptionIndex < activeChoiceQuestion.options.length &&
+        answers.mcqAnswers[activeChoiceQuestion.id] !== focusedOptionIndex
+      ) {
+        setCurrentQuestionId(activeChoiceQuestion.id);
+        setAnswers((prev) => ({
+          ...prev,
+          mcqAnswers: { ...prev.mcqAnswers, [activeChoiceQuestion.id]: focusedOptionIndex },
+        }));
+        return;
+      }
+      stepExamQuestion(1);
+    },
+  });
+
   const startExamRoom = (test: MockTestDefinition) => {
     const firstQ = test.parts.listening.sections[0]?.questions[0]?.id ?? '';
     setSelectedTestId(test.id);
     setAnswers(EMPTY_EXAM_ANSWERS);
     setActivePart('listening');
     setCurrentQuestionId(firstQ);
+    setFocusedOptionIndex(null);
     setSecondsLeft(test.durationMinutes.fullExam * 60);
     setElapsedSeconds(0);
     setIsPaused(false);
@@ -183,6 +324,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
 
     setGradeSummary(summary);
     setRubricScores(initialRubric);
+    setFocusedOptionIndex(null);
     setConfirmSubmitOpen(false);
     setRoomPhase('review');
 
@@ -213,7 +355,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
           particleCount: 95,
           spread: 80,
           origin: { y: 0.62 },
-          colors: ['#F43F5E', '#10B981', '#22C55E', '#F59E0B', '#6366F1'],
+          colors: ['#F43F5E', '#10B981', '#22C55E', '#FB923C', '#6366F1'],
         });
       } catch {
         // Ignore headless confetti errors
@@ -254,21 +396,6 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
     return () => window.clearInterval(timer);
   }, [roomPhase, isPaused, finalizeExamSubmission]);
 
-  const jumpToQuestion = (part: MockPartKey, questionId?: string) => {
-    setActivePart(part);
-    if (questionId) {
-      setCurrentQuestionId(questionId);
-      window.setTimeout(() => {
-        const el = document.getElementById(`mock-q-${questionId}`);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 60);
-    } else {
-      window.scrollTo({ top: 140, behavior: 'smooth' });
-    }
-  };
-
   const handleSaveUpdatedWritingScore = (updatedWriting30: number) => {
     if (!activeTest || !gradeSummary) return;
     const updatedTotal100 =
@@ -290,7 +417,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
           particleCount: 80,
           spread: 75,
           origin: { y: 0.65 },
-          colors: ['#10B981', '#F43F5E', '#F59E0B'],
+          colors: ['#10B981', '#F43F5E', '#FB923C'],
         });
       } catch {
         // Ignore
@@ -307,7 +434,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
    * ============================================================================ */
   if (roomPhase === 'lobby') {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         {/* Official KTHP Blueprint Card (Matches Cấu trúc bài thi KTHP.png verbatim) */}
         <div className="rounded-3xl border border-rose-200 bg-gradient-to-br from-white via-rose-50/50 to-emerald-50/60 p-5 sm:p-6 shadow-xs">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -328,14 +455,16 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
             <div className="flex items-center gap-2.5 rounded-2xl border border-[#FDBA74] bg-[#FFF7ED] px-4 py-2.5 shadow-2xs">
               <Award className="h-7 w-7 text-[#FB923C]" />
               <div>
-                <div className="text-[11px] font-bold uppercase text-[#C2410C]">Mục tiêu • +120 XP</div>
+                <div className="text-[11px] font-bold uppercase text-[#C2410C]">
+                  Mục tiêu • +120 XP
+                </div>
                 <div className="text-sm font-black text-emerald-700">A+ CTD2 (≥ 85/100đ)</div>
               </div>
             </div>
           </div>
 
           {/* 4-Part Structure Pills */}
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {KTHP_EXAM_BLUEPRINT.parts.map((part) => (
               <div
                 key={part.key}
@@ -424,7 +553,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
                         className={`rounded-lg px-2 py-1 ${
                           hasNativeM4a
                             ? 'bg-sky-50 text-sky-700'
-                            : 'bg-amber-50 text-amber-800'
+                            : 'bg-[#FFF7ED] text-[#C2410C]'
                         }`}
                       >
                         🎧 {hasNativeM4a ? 'Audio gốc .m4a' : 'Audio Bài giảng LMS'}
@@ -466,8 +595,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
             </h3>
             {mockHistory.length > 0 && (
               <span className="text-xs font-bold text-emerald-700">
-                Điểm cao nhất:{' '}
-                {Math.max(...mockHistory.map((m) => m.totalScore100))}/100đ
+                Điểm cao nhất: {Math.max(...mockHistory.map((m) => m.totalScore100))}/100đ
               </span>
             )}
           </div>
@@ -579,7 +707,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
         key={q.id}
         type="button"
         onClick={() => jumpToQuestion(part, q.id)}
-        className={`relative flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-extrabold transition cursor-pointer ${cellClass} ${
+        className={`relative flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-extrabold transition cursor-pointer ${cellClass} ${
           isCurrent ? 'ring-2 ring-rose-500 ring-offset-1' : ''
         }`}
       >
@@ -595,10 +723,10 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Post-Submission Result Summary Hero */}
       {isReview && gradeSummary && (
-        <div className="rounded-3xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-white to-rose-50 p-5 sm:p-6 shadow-sm">
+        <div className="rounded-3xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-white to-rose-50 p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-extrabold text-white">
@@ -620,12 +748,12 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {gradeSummary.allMistakes.length > 0 && (
                 <button
                   type="button"
                   onClick={onJumpToMistakes}
-                  className="inline-flex items-center gap-1.5 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-extrabold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-100 cursor-pointer"
                 >
                   <Sparkles className="h-4 w-4" />
                   <span>Ôn ngay {gradeSummary.allMistakes.length} lỗi vừa sai</span>
@@ -634,7 +762,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
               <button
                 type="button"
                 onClick={() => startExamRoom(activeTest)}
-                className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>Thi lại đề này</span>
@@ -642,7 +770,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
               <button
                 type="button"
                 onClick={() => setRoomPhase('lobby')}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 cursor-pointer"
               >
                 <ArrowLeft className="h-4 w-4" />
                 <span>Về Danh Sách Đề</span>
@@ -651,7 +779,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
           </div>
 
           {/* 4-Part Score Breakdown Cards */}
-          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <button
               type="button"
               onClick={() => setActivePart('listening')}
@@ -718,9 +846,9 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
       <div
         className={`${
           activePart === 'listening' ? 'relative z-10' : 'sticky top-16 z-20'
-        } rounded-2xl border border-rose-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur-md`}
+        } rounded-2xl border border-rose-200 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur-md`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
@@ -749,7 +877,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
                   key={tab.key}
                   type="button"
                   onClick={() => setActivePart(tab.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-extrabold transition cursor-pointer ${
                     active
                       ? 'bg-rose-500 text-white shadow-2xs'
                       : 'text-slate-600 hover:bg-white'
@@ -768,7 +896,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
           {!isReview ? (
             <div className="flex items-center gap-2">
               <div
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-sm font-black ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 font-mono text-sm font-black ${
                   secondsLeft <= 300
                     ? 'border-rose-400 bg-rose-100 text-rose-700 animate-pulse'
                     : 'border-rose-200 bg-rose-50 text-rose-700'
@@ -782,30 +910,30 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
                 type="button"
                 onClick={() => setIsPaused((p) => !p)}
                 title={isPaused ? 'Tiếp tục tính giờ' : 'Tạm dừng đồng hồ'}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-rose-300 cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-rose-300 cursor-pointer"
               >
-                {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                {isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => setConfirmSubmitOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-rose-600 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-rose-600 cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>Nộp bài</span>
               </button>
             </div>
           ) : (
-            <span className="rounded-xl bg-emerald-100 px-3 py-1.5 text-xs font-extrabold text-emerald-800">
-              Chế độ Xem Giải Chi Tiết • L-V-R: {gradeSummary?.objectiveScore70}/70đ
+            <span className="rounded-xl bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">
+              Xem Giải Chi Tiết • L-V-R: {gradeSummary?.objectiveScore70}/70đ
             </span>
           )}
         </div>
 
         {/* Inline Submit Confirmation Strip */}
         {confirmSubmitOpen && !isReview && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5">
             <div className="flex items-center gap-2 text-xs text-amber-950">
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
               <span>
@@ -837,24 +965,32 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
       {/* Main Exam Workspace + Right UEH Moodle Question Navigator Sidebar */}
       <div className="grid gap-5 xl:grid-cols-12">
         {/* Left/Center Content Area */}
-        <div className="xl:col-span-9 space-y-5">
+        <div className="xl:col-span-9 space-y-4">
           {/* PART 1: LISTENING */}
           {activePart === 'listening' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {activeTest.parts.listening.sections.map((sec) => (
-                <div key={sec.id} className="space-y-4">
+                <div key={sec.id} className="space-y-3.5">
                   <MockAudioPlayer section={sec} unlockTranscript={isReview} />
-                  <div className="space-y-3.5">
+                  <div className="space-y-3">
                     {sec.questions.map((q) => (
                       <MockQuestionCard
                         key={q.id}
                         question={q}
                         answers={answers}
                         isCurrent={currentQuestionId === q.id}
+                        focusedOptionIndex={currentQuestionId === q.id ? focusedOptionIndex : null}
                         showReview={isReview}
                         gradedResult={gradeSummary?.byQuestionId[q.id]}
+                        onFocusQuestion={(qId) => {
+                          if (qId !== currentQuestionId) {
+                            setCurrentQuestionId(qId);
+                            setFocusedOptionIndex(null);
+                          }
+                        }}
                         onSelectMcq={(qId, optIdx) => {
                           setCurrentQuestionId(qId);
+                          setFocusedOptionIndex(optIdx);
                           setAnswers((prev) => ({
                             ...prev,
                             mcqAnswers: { ...prev.mcqAnswers, [qId]: optIdx },
@@ -895,22 +1031,30 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
 
           {/* PART 2: VOCABULARY */}
           {activePart === 'vocabulary' && (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs font-semibold text-indigo-900">
+            <div className="space-y-3.5">
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 text-xs font-semibold text-indigo-900">
                 {activeTest.parts.vocabulary.instruction}
               </div>
 
-              <div className="space-y-3.5">
+              <div className="space-y-3">
                 {vocabQuestions.map((q) => (
                   <MockQuestionCard
                     key={q.id}
                     question={q}
                     answers={answers}
                     isCurrent={currentQuestionId === q.id}
+                    focusedOptionIndex={currentQuestionId === q.id ? focusedOptionIndex : null}
                     showReview={isReview}
                     gradedResult={gradeSummary?.byQuestionId[q.id]}
+                    onFocusQuestion={(qId) => {
+                      if (qId !== currentQuestionId) {
+                        setCurrentQuestionId(qId);
+                        setFocusedOptionIndex(null);
+                      }
+                    }}
                     onSelectMcq={(qId, optIdx) => {
                       setCurrentQuestionId(qId);
+                      setFocusedOptionIndex(optIdx);
                       setAnswers((prev) => ({
                         ...prev,
                         mcqAnswers: { ...prev.mcqAnswers, [qId]: optIdx },
@@ -960,7 +1104,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
             <div className="space-y-4">
               <div className="grid gap-5 lg:grid-cols-12">
                 <div className="lg:col-span-6">
-                  <div className="lg:sticky lg:top-36 max-h-[75vh] overflow-y-auto rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs">
+                  <div className="lg:sticky lg:top-32 max-h-[75vh] overflow-y-auto rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                       <div>
                         <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
@@ -1004,17 +1148,25 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
                   </div>
                 </div>
 
-                <div className="lg:col-span-6 space-y-3.5">
+                <div className="lg:col-span-6 space-y-3">
                   {readingQuestions.map((q) => (
                     <MockQuestionCard
                       key={q.id}
                       question={q}
                       answers={answers}
                       isCurrent={currentQuestionId === q.id}
+                      focusedOptionIndex={currentQuestionId === q.id ? focusedOptionIndex : null}
                       showReview={isReview}
                       gradedResult={gradeSummary?.byQuestionId[q.id]}
+                      onFocusQuestion={(qId) => {
+                        if (qId !== currentQuestionId) {
+                          setCurrentQuestionId(qId);
+                          setFocusedOptionIndex(null);
+                        }
+                      }}
                       onSelectMcq={(qId, optIdx) => {
                         setCurrentQuestionId(qId);
+                        setFocusedOptionIndex(optIdx);
                         setAnswers((prev) => ({
                           ...prev,
                           mcqAnswers: { ...prev.mcqAnswers, [qId]: optIdx },
@@ -1099,12 +1251,18 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
               )}
             </div>
           )}
+
+          {activePart !== 'writing' && (
+            <ShortcutHintBar
+              items={['[↑↓←→] Di chuyển', '[A–D / 1–4] Chọn', '[Enter] Xác nhận / Tiếp theo']}
+            />
+          )}
         </div>
 
         {/* Right Sticky Question Navigator Grid (Bảng câu hỏi chuẩn giao diện UEH LMS) */}
         <div className="xl:col-span-3">
-          <div className="xl:sticky xl:top-20 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <div className="xl:sticky xl:top-20 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3.5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-xs font-black uppercase tracking-wider text-rose-600">
                 Bảng câu hỏi ({activeTest.code})
               </span>
@@ -1122,7 +1280,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
 
             {/* LISTENING */}
             <div>
-              <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <div className="mb-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                 Listening (20đ)
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1132,7 +1290,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
 
             {/* VOCAB & USEFUL LANGUAGE */}
             <div>
-              <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <div className="mb-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                 Vocab & Useful Language (30đ)
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1142,7 +1300,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
 
             {/* READING */}
             <div>
-              <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <div className="mb-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                 Reading (20đ)
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1152,7 +1310,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
 
             {/* WRITING */}
             <div>
-              <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <div className="mb-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                 Writing Essay (30đ)
               </div>
               <button
@@ -1172,7 +1330,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
             </div>
 
             {/* Legend */}
-            <div className="grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-3 text-[11px] text-slate-600">
+            <div className="grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-2.5 text-[11px] text-slate-600">
               <div className="flex items-center gap-1.5">
                 <span className="h-3 w-3 rounded-xs bg-emerald-600" />
                 <span>{isReview ? 'Đúng hoàn toàn' : 'Đã trả lời'}</span>

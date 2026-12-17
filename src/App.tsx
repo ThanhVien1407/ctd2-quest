@@ -145,8 +145,8 @@ export function App() {
         </AnimatePresence>
       </main>
 
-      {/* Transient 2.5s auto-hide Mascot/XP Toast during active learning stages */}
-      {activeView !== 'roadmap' && <StageMascotCompanion activeStage={activeView} />}
+      {/* Transient 2.0s Top-Right pointer-events-none Mascot/XP Pill Toast */}
+      <StageMascotCompanion activeStage={activeView === 'roadmap' ? undefined : activeView} />
 
       {/* Global Widgets active on EVERY page */}
       <SmartSelectionPopup />

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { StageId } from '../../types/app';
-import { LeafyMascot } from '../mascot/LeafyMascot';
+import { LeafyMascot as FoxyMascot } from '../mascot/LeafyMascot';
 import { ALL_ROADMAP_NODES } from './roadmapData';
 
 export interface TopHeaderBarProps {
@@ -55,16 +55,17 @@ export function TopHeaderBar({
   );
 
   return (
-    <header className="sticky top-0 z-30 w-full bg-white/92 backdrop-blur-md border-b border-emerald-100/90 shadow-2xs">
-      <div className="max-w-[1440px] w-[96%] mx-auto py-2 flex flex-wrap items-center justify-between gap-2.5">
+    <header className="sticky top-0 z-30 w-full h-14 bg-white/94 backdrop-blur-md border-b border-emerald-100/90 shadow-2xs flex items-center">
+      <div className="max-w-[1440px] w-[96%] mx-auto flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2.5">
         {/* Brand Logo with Petite Orange Fox Mascot */}
         <button
           type="button"
           onClick={onNavigateRoadmap}
-          className="flex items-center gap-2.5 text-left group cursor-pointer"
+          className="shrink-0 flex items-center gap-2 text-left group cursor-pointer"
+          aria-label="Về trang lộ trình CTD2 Quest"
         >
-          <div className="rounded-xl bg-[#FFF7ED] p-1 border border-[#FED7AA] group-hover:border-[#FB923C] transition-colors shadow-2xs">
-            <LeafyMascot mood="idle" size={34} showAura={false} />
+          <div className="rounded-xl bg-[#FFF7ED] p-0.5 sm:p-1 border border-[#FED7AA] group-hover:border-[#FB923C] transition-colors shadow-2xs">
+            <FoxyMascot mood="idle" size={28} showAura={false} />
           </div>
           <div className="hidden sm:block">
             <div className="text-sm font-extrabold tracking-tight text-slate-800 leading-none">
@@ -76,8 +77,8 @@ export function TopHeaderBar({
           </div>
         </button>
 
-        {/* Quick Jump Tabs: Roadmap & 5 Stages */}
-        <nav className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+        {/* Horizontally Scrollable Single-Row Nav Strip (Icon-compact on mobile, full labels on desktop) */}
+        <nav className="flex-1 min-w-0 flex items-center justify-start md:justify-center gap-1 overflow-x-auto no-scrollbar py-0.5">
           {NAV_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeView === tab.id;
@@ -85,6 +86,7 @@ export function TopHeaderBar({
               <button
                 key={tab.id}
                 type="button"
+                title={tab.label}
                 onClick={() => {
                   if (tab.id === 'roadmap') {
                     onNavigateRoadmap();
@@ -92,24 +94,26 @@ export function TopHeaderBar({
                     onNavigateStage(tab.id);
                   }
                 }}
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                className={`shrink-0 inline-flex items-center gap-1 sm:gap-1.5 rounded-xl px-2 sm:px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                   isActive
-                    ? 'text-white shadow-sm ring-2 ring-orange-100'
+                    ? 'text-white shadow-sm ring-1 sm:ring-2 ring-orange-100'
                     : 'text-slate-600 hover:bg-[#FFF7ED] hover:text-slate-900'
                 }`}
                 style={isActive ? { backgroundColor: tab.accentHex } : undefined}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden md:inline">{tab.label}</span>
-                <span className="md:hidden">{tab.shortLabel}</span>
+                <span className={isActive ? 'inline md:hidden text-[11px]' : 'hidden sm:inline md:hidden'}>
+                  {tab.shortLabel}
+                </span>
               </button>
             );
           })}
         </nav>
 
-        {/* Readiness Bar + Gamified Apricot/Emerald Stats + Wordbook & Mistake Badges */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Readiness Bar */}
+        {/* Readiness Bar (Desktop) + Condensed Single-Row Stats & Badges */}
+        <div className="shrink-0 flex items-center gap-1 sm:gap-2">
+          {/* Readiness Bar (lg+) */}
           <div
             title={`Độ sẵn sàng thi KTHP: ${readinessPct}%`}
             className="hidden lg:flex items-center gap-2 rounded-xl bg-emerald-50/95 border border-emerald-200 px-3 py-1"
@@ -124,22 +128,23 @@ export function TopHeaderBar({
             <span className="text-[11px] font-extrabold text-emerald-700">{readinessPct}%</span>
           </div>
 
-          {/* Streak (Warm Apricot/Orange) */}
+          {/* Streak (hidden on <sm, merged into compact XP pill on mobile; full pill on sm+) */}
           <div
             title="Chuỗi ngày học liên tiếp"
-            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-2.5 py-1 text-xs font-extrabold text-[#EA580C]"
+            className="hidden sm:inline-flex items-center gap-1 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-2.5 py-1 text-xs font-extrabold text-[#EA580C]"
           >
             <Flame className="w-3.5 h-3.5 fill-[#FB923C] text-[#EA580C]" />
             <span>{streak}</span>
           </div>
 
-          {/* XP (Soft Orange / Apricot Pill) */}
+          {/* XP (Compact on mobile, full label on sm+) */}
           <div
-            title="Điểm kinh nghiệm tích lũy"
-            className="inline-flex items-center gap-1 rounded-xl bg-[#FFEDD5]/80 border border-[#FDBA74] px-2.5 py-1 text-xs font-extrabold text-[#C2410C]"
+            title={`Chuỗi ${streak} ngày • ${xp} XP`}
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FFEDD5]/85 border border-[#FDBA74] px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-[#C2410C]"
           >
-            <Zap className="w-3.5 h-3.5 fill-[#FB923C] text-[#EA580C]" />
-            <span>{xp} XP</span>
+            <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#FB923C] text-[#EA580C] shrink-0" />
+            <span>{xp}</span>
+            <span className="hidden sm:inline">XP</span>
           </div>
 
           {/* My Wordbook Badge */}
@@ -147,9 +152,9 @@ export function TopHeaderBar({
             type="button"
             onClick={() => onNavigateStage('vocab', 'vocab-wordbook')}
             title="Từ vựng của tôi"
-            className="inline-flex items-center gap-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 text-xs font-extrabold text-indigo-700 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-indigo-700 transition-colors cursor-pointer"
           >
-            <BookmarkCheck className="w-3.5 h-3.5" />
+            <BookmarkCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span>{savedWords.length}</span>
           </button>
 
@@ -158,13 +163,13 @@ export function TopHeaderBar({
             type="button"
             onClick={() => onNavigateStage('mock', 'mock-mistakes')}
             title="Ngân hàng lỗi sai cần sửa"
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-xl border px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer ${
               unresolvedMistakes > 0
                 ? 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-600'
                 : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'
             }`}
           >
-            <AlertCircle className="w-3.5 h-3.5" />
+            <AlertCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span>{unresolvedMistakes}</span>
           </button>
         </div>

@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Bot,
+  AlertTriangle,
   Check,
+  CheckCircle2,
   Cpu,
   KeyRound,
   Loader2,
   MessageSquareText,
+  PlugZap,
   Send,
   Settings,
   Sparkles,
@@ -15,17 +17,27 @@ import {
 } from 'lucide-react';
 import { useAiTutorBridge, useApp } from '../../context/AppContext';
 import { VOCAB_ITEMS, type VocabItem } from '../../data/vocabData';
-import { LeafyMascot } from '../mascot/LeafyMascot';
+import {
+  askFoxyAi,
+  checkAiServerStatus,
+  testGeminiConnection,
+  type AiHistoryItem,
+} from '../../services/aiService';
+import { LeafyMascot as FoxyMascot } from '../mascot/LeafyMascot';
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   contextSnippet?: string;
-  modeTag?: 'Gemini 2.5' | 'Local CTD2 Engine';
+  modeTag?: string;
+  apiErrorAlert?: {
+    status: number;
+    message: string;
+  };
 }
 
-const CTD2_SYSTEM_PROMPT = `Bạn là Leafy AI Tutor — Trợ lý Học thuật chuyên sâu môn Tiếng Anh Chuyên Ngành CTD2 của Đại học Kinh tế TP.HCM (UEH).
+const CTD2_SYSTEM_PROMPT = `Bạn là Foxy AI Tutor — Trợ lý Học thuật chuyên sâu môn Tiếng Anh Chuyên Ngành CTD2 của Đại học Kinh tế TP.HCM (UEH).
 Kiến thức cốt lõi bắt buộc tuân thủ:
 1. Cấu trúc đề thi Kết thúc học phần (KTHP) CTD2 UEH (100 điểm):
    - Phần Trắc nghiệm khách quan L_V_R (70 / 100 điểm):
@@ -35,10 +47,10 @@ Kiến thức cốt lõi bắt buộc tuân thủ:
    - Phần Tự luận Writing (30 / 100 điểm):
      + Part 4: Writing an Argumentative Essay (khoảng 250–320 từ, đề từ Units 1, 3, 5 & LMS).
 2. Tiêu chí chấm Argumentative Essay CTD2 (Rubric 30 điểm) & Nâng cấp B2 -> C1:
-   - Task Response / Content (7.5đ): Luận điểm (Thesis statement) rõ ràng, lập luận sắc bén, BẮT BUỘC có đoạn Counter-argument & Refutation (phản biện lại ý kiến trái chiều).
-   - Coherence & Cohesion (7.5đ): Bố cục 4–5 đoạn mạch lạc, dùng từ nối học thuật C1 (Furthermore, Notwithstanding, Admittedly, Consequently, Conversely).
-   - Lexical Resource (7.5đ): Từ vựng học thuật C1, Nominalization (danh hóa), Paraphrasing đa kỹ thuật (synonym, word form, active-passive, clause restructuring), TUYỆT ĐỐI tránh văn nói (a lot of, kids, good/bad, viết tắt don't/can't).
-   - Grammatical Range & Hedging (7.5đ): Câu phức đa dạng, sử dụng Hedging Language chuẩn học thuật (tend to, may, might, arguably, appear to, It is widely contended that...).
+   - Task & Argument (9đ): Luận điểm (Thesis statement) rõ ràng, lập luận sắc bén, BẮT BUỘC có đoạn Counter-argument & Refutation (phản biện lại ý kiến trái chiều).
+   - Organization & Cohesion (6đ): Bố cục 4–5 đoạn mạch lạc, dùng từ nối học thuật C1 (Furthermore, Notwithstanding, Admittedly, Consequently, Conversely).
+   - Vocabulary (6đ): Từ vựng học thuật C1, Nominalization (danh hóa), Paraphrasing đa kỹ thuật, TUYỆT ĐỐI tránh văn nói (a lot of, kids, good/bad, viết tắt don't/can't).
+   - Grammar & Hedging (6đ) + Mechanics (3đ): Câu phức đa dạng, sử dụng Hedging Language chuẩn học thuật (tend to, may, might, arguably, appear to, It is widely contended that...).
 Phong cách trả lời: Ngắn gọn, súc tích, trình bày rõ ràng bằng gạch đầu dòng tiếng Việt kết hợp ví dụ tiếng Anh C1 chuẩn xác.`;
 
 const HEDGING_MARKERS = [
@@ -115,7 +127,11 @@ const B2_TO_C1_UPGRADES: { pattern: RegExp; raw: string; c1: string }[] = [
   { pattern: /\ba lot of\b/i, raw: 'a lot of', c1: 'a substantial proportion of / a myriad of' },
   { pattern: /\blots of\b/i, raw: 'lots of', c1: 'numerous / considerable' },
   { pattern: /\bi think\b/i, raw: 'I think', c1: 'It can be persuasively argued that...' },
-  { pattern: /\bin my opinion\b/i, raw: 'In my opinion', c1: 'From an analytical standpoint / This essay contends that' },
+  {
+    pattern: /\bin my opinion\b/i,
+    raw: 'In my opinion',
+    c1: 'From an analytical standpoint / This essay contends that',
+  },
   { pattern: /\bgood\b/i, raw: 'good', c1: 'beneficial / advantageous / conducive to' },
   { pattern: /\bbad\b/i, raw: 'bad', c1: 'detrimental / counterproductive / adverse' },
   { pattern: /\bbig\b/i, raw: 'big', c1: 'profound / substantial / far-reaching' },
@@ -127,7 +143,6 @@ const B2_TO_C1_UPGRADES: { pattern: RegExp; raw: string; c1: string }[] = [
 ];
 
 function analyzeEssayLocally(rawInput: string): string {
-  // If prompt wraps an essay, try extracting the longest English block or analyze the English text
   const text = rawInput.trim();
   const words = text.match(/[a-zA-Z0-9'-]+/g) || [];
   const wordCount = words.length;
@@ -148,10 +163,12 @@ function analyzeEssayLocally(rawInput: string): string {
   const hasConclusion = /\b(in conclusion|to conclude|ultimately|in summary|overall|to sum up)\b/i.test(
     text
   );
-  const contractions = text.match(/\b(don't|can't|won't|isn't|aren't|doesn't|didn't|it's|that's|they're|we're|i'm)\b/gi) || [];
+  const contractions =
+    text.match(
+      /\b(don't|can't|won't|isn't|aren't|doesn't|didn't|it's|that's|they're|we're|i'm)\b/gi
+    ) || [];
   const upgradesNeeded = B2_TO_C1_UPGRADES.filter((u) => u.pattern.test(text));
 
-  // Estimate 30-point CTD2 Rubric Score
   let taskScore = 4.5;
   if (wordCount >= 220) taskScore += 1.2;
   else if (wordCount >= 140) taskScore += 0.6;
@@ -180,26 +197,39 @@ function analyzeEssayLocally(rawInput: string): string {
   if (avgWordsPerSentence >= 16 && avgWordsPerSentence <= 28) grammarHedgeScore += 0.8;
   grammarHedgeScore = Math.min(7.5, Number(grammarHedgeScore.toFixed(1)));
 
-  const total30 = Number((taskScore + coherenceScore + lexicalScore + grammarHedgeScore).toFixed(1));
+  const total30 = Number(
+    (taskScore + coherenceScore + lexicalScore + grammarHedgeScore).toFixed(1)
+  );
 
   const lines: string[] = [
     `📊 **Đánh giá Bài viết theo Rubric CTD2 (${total30} / 30 điểm)**`,
-    `• **Độ dài & Bố cục**: ~${wordCount} từ • ${Math.max(1, paragraphs.length)} đoạn • TB ${avgWordsPerSentence} từ/câu (Chuẩn KTHP: 250–320 từ, 4–5 đoạn).`,
-    `• **1. Task Response (${taskScore}/7.5đ)**: ${
+    `• **Độ dài & Bố cục**: ~${wordCount} từ • ${Math.max(
+      1,
+      paragraphs.length
+    )} đoạn • TB ${avgWordsPerSentence} từ/câu (Chuẩn KTHP: 250–320 từ, 4–5 đoạn).`,
+    `• **1. Task & Argument (${taskScore}/7.5đ)**: ${
       hasCounter && hasRefutation
         ? '✅ Đã có dấu hiệu Counter-argument & Refutation (điểm cộng lớn chuẩn C1!).'
         : '⚠️ Chưa thấy rõ đoạn **Counter-argument + Refutation** (ví dụ: *Admittedly, critics contend that...; Nevertheless, this perspective overlooks...*).'
     }`,
-    `• **2. Coherence & Cohesion (${coherenceScore}/7.5đ)**: Phát hiện ${foundLinkers.length} từ nối học thuật${
+    `• **2. Coherence & Cohesion (${coherenceScore}/7.5đ)**: Phát hiện ${
+      foundLinkers.length
+    } từ nối học thuật${
       foundLinkers.length > 0 ? ` (*${foundLinkers.slice(0, 5).join(', ')}*)` : ''
     }. ${hasConclusion ? '✅ Có từ khóa kết bài.' : '⚠️ Nên mở đầu đoạn kết bằng *In conclusion, / Ultimately,*.'}`,
     `• **3. Lexical Resource (${lexicalScore}/7.5đ)**: ${
       contractions.length > 0
-        ? `❌ Tránh viết tắt văn nói (*${Array.from(new Set(contractions)).join(', ')}*) — hãy viết đầy đủ (*do not, cannot, is not*).`
+        ? `❌ Tránh viết tắt văn nói (*${Array.from(new Set(contractions)).join(
+            ', '
+          )}*) — hãy viết đầy đủ (*do not, cannot, is not*).`
         : '✅ Không mắc lỗi viết tắt (contractions).'
     }`,
-    `• **4. Grammar & Hedging (${grammarHedgeScore}/7.5đ)**: Phát hiện ${foundHedges.length} cụm Hedging${
-      foundHedges.length > 0 ? ` (*${foundHedges.slice(0, 5).join(', ')}*)` : ' — hãy bổ sung *tend to, may potentially, arguably, appear to*'
+    `• **4. Grammar & Hedging (${grammarHedgeScore}/7.5đ)**: Phát hiện ${
+      foundHedges.length
+    } cụm Hedging${
+      foundHedges.length > 0
+        ? ` (*${foundHedges.slice(0, 5).join(', ')}*)`
+        : ' — hãy bổ sung *tend to, may potentially, arguably, appear to*'
     }.`,
   ];
 
@@ -245,8 +275,12 @@ function formatVocabMatches(matches: VocabItem[]): string {
       (v) =>
         `📘 **${v.word}** (${v.pos}) ${v.ipa || ''} — *Unit ${v.unit}${
           v.isCoreExamUnit || [2, 4, 6].includes(v.unit) ? ' ★ Trọng tâm thi' : ''
-        }*\n• **Nghĩa**: ${v.meaningVi}\n• **Định nghĩa**: ${v.definitionEn}\n• **Ví dụ**: *"${v.exampleEn}"*${
-          v.synonyms && v.synonyms.length > 0 ? `\n• **Đồng nghĩa C1**: ${v.synonyms.join(', ')}` : ''
+        }*\n• **Nghĩa**: ${v.meaningVi}\n• **Định nghĩa**: ${v.definitionEn}\n• **Ví dụ**: *"${
+          v.exampleEn
+        }"*${
+          v.synonyms && v.synonyms.length > 0
+            ? `\n• **Đồng nghĩa C1**: ${v.synonyms.join(', ')}`
+            : ''
         }`
     )
     .join('\n\n');
@@ -257,16 +291,16 @@ function generateSmartLocalResponse(prompt: string, contextText?: string): strin
   const lower = combined.toLowerCase();
   const list = Array.isArray(VOCAB_ITEMS) ? VOCAB_ITEMS : [];
 
-  // 1. Check if user submitted an essay or requested Rubric grading with substantial English text
   const englishWords = combined.match(/[a-zA-Z]{2,}/g) || [];
   if (
     englishWords.length >= 50 ||
     ((lower.includes('rubric') || lower.includes('chấm')) && englishWords.length >= 30)
   ) {
-    return analyzeEssayLocally(contextText && contextText.length > 120 ? contextText : combined);
+    return analyzeEssayLocally(
+      contextText && contextText.length > 120 ? contextText : combined
+    );
   }
 
-  // 2. Check quoted word lookup (e.g. from SmartSelectionPopup: Giải thích chi tiết từ/cụm từ "...")
   const quotedMatch = prompt.match(/"([^"]{2,60})"/);
   if (quotedMatch) {
     const target = quotedMatch[1].trim().toLowerCase();
@@ -293,12 +327,10 @@ function generateSmartLocalResponse(prompt: string, contextText?: string): strin
       .join('\n');
   }
 
-  // 3. Paraphrase intent
   if (lower.includes('paraphrase') || lower.includes('viết lại câu')) {
     return buildSmartParaphraseReply(prompt, contextText);
   }
 
-  // 4. Hedging / B2 vs C1 tips intent
   if (lower.includes('hedging') || lower.includes('b2') || lower.includes('c1')) {
     return [
       `🎯 **Bí quyết nâng cấp B2 → C1 & Hedging chuẩn CTD2 UEH**`,
@@ -314,7 +346,6 @@ function generateSmartLocalResponse(prompt: string, contextText?: string): strin
     ].join('\n');
   }
 
-  // 5. Exam structure / KTHP blueprint intent
   if (
     lower.includes('cấu trúc') ||
     lower.includes('kthp') ||
@@ -328,11 +359,10 @@ function generateSmartLocalResponse(prompt: string, contextText?: string): strin
       `  - **Part 2 Vocabulary**: Toàn bộ **Units 1–6** (ưu tiên học kỹ bộ từ cốt lõi U2, U4, U6).`,
       `  - **Part 3 Reading**: Trọng tâm **Units 1, 3, 5** & bài đọc LMS (*5 Principles of Lean*, Summary/Table Completion, T/F/NG, MCQ).`,
       `• **Phần 4: Writing Argumentative Essay (30 / 100 điểm)**:`,
-      `  - Viết bài nghị luận học thuật (~250–320 từ) theo chủ đề Units 1, 3, 5 & LMS, chấm theo 4 tiêu chí: Task Response (có Counter-argument), Coherence, Lexical C1 & Grammar/Hedging.`,
+      `  - Viết bài nghị luận học thuật (~250–320 từ) theo chủ đề Units 1, 3, 5 & LMS, chấm theo Rubric 30đ: Task & Argument (có Counter-argument), Cohesion, Vocabulary C1, Grammar/Hedging & Mechanics.`,
     ].join('\n');
   }
 
-  // 6. Unit vocab query (e.g., "unit 2", "u4", "từ vựng") or direct word search
   const unitMatch = lower.match(/\b(?:unit|u)\s*([1-6])\b/);
   if (unitMatch && list.length > 0) {
     const uNum = Number(unitMatch[1]);
@@ -344,7 +374,6 @@ function generateSmartLocalResponse(prompt: string, contextText?: string): strin
     }
   }
 
-  // Direct word/meaning search inside VOCAB_ITEMS
   const cleanQuery = prompt.trim().toLowerCase();
   if (cleanQuery.length >= 2 && list.length > 0) {
     const matches = list.filter(
@@ -358,7 +387,6 @@ function generateSmartLocalResponse(prompt: string, contextText?: string): strin
     }
   }
 
-  // 7. Mistake explanation fallback if prompt mentions đáp án / lỗi sai
   if (lower.includes('đáp án') || lower.includes('sai') || contextText) {
     return [
       `💡 **Phân tích Câu hỏi & Lỗi sai CTD2**`,
@@ -367,19 +395,19 @@ function generateSmartLocalResponse(prompt: string, contextText?: string): strin
       `  1. Đối chiếu **từ loại (POS)** ngay chỗ trống (sau *the/a* + tính từ → cần danh từ; sau *to be* → tính từ hoặc V3/ed).`,
       `  2. Tìm **từ đồng nghĩa (paraphrase)** giữa câu hỏi và đoạn văn/transcript thay vì tìm từ giống hệt 100%.`,
       `  3. Kiểm tra giới hạn số từ (*ONE WORD ONLY*) và chia số ít/số nhiều!`,
-      `*(Mẹo: Bạn có thể dán Gemini API Key ở biểu tượng ⚙️ góc trên khung chat để AI phân tích sâu từng phương án A/B/C/D!)*`,
+      `*(Mẹo: Bấm ⚙️ góc trên của Foxy AI Tutor để dán Gemini API Key và kiểm tra kết nối Gemini Live!)*`,
     ]
       .filter(Boolean)
       .join('\n');
   }
 
   return [
-    `👋 Chào bạn! Mình là **Leafy AI Tutor** (Đang chạy chế độ **Smart Local CTD2 Engine**).`,
+    `👋 Chào bạn! Mình là **Foxy AI Tutor** 🦊 (Đang chạy chế độ **Smart Local CTD2 Engine**).`,
     `Bạn có thể thử ngay:`,
-    `• **Dán bài Essay tiếng Anh** (từ 50 từ trở lên) → Mình tự động đếm từ, bắt lỗi viết tắt, kiểm tra Hedging/Counter-argument & ước lượng điểm **/30 theo Rubric CTD2**!`,
+    `• **Dán bài Essay tiếng Anh** (từ 50 từ trở lên) → Foxy tự động đếm từ, bắt lỗi viết tắt, kiểm tra Hedging/Counter-argument & ước lượng điểm **/30 theo Rubric CTD2**!`,
     `• **Gõ từ vựng bất kỳ** hoặc *"Unit 2"*, *"Unit 4"*, *"Unit 6"* → Tra nhanh nghĩa, IPA, ví dụ & từ đồng nghĩa C1.`,
     `• **Hỏi mẹo thi**: *"Cấu trúc KTHP"*, *"Hedging B2 lên C1"*, hoặc *"Paraphrase: <câu của bạn>"*.`,
-    `• Hoặc bấm biểu tượng ⚙️ để lưu **Gemini API Key** mở khóa hội thoại AI không giới hạn!`,
+    `• Hoặc bấm biểu tượng ⚙️ để lưu **Gemini API Key** và bấm **Kiểm tra kết nối API**!`,
   ].join('\n');
 }
 
@@ -394,13 +422,15 @@ export function FloatingAiTutor() {
   const { geminiApiKey, setGeminiApiKey } = useApp();
   const { isOpen, setIsOpen, pendingRequest, clearPendingRequest } = useAiTutorBridge();
 
+  const [isGeminiLive, setIsGeminiLive] = useState(false);
+  const [hasServerKey, setHasServerKey] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
       content:
-        'Xin chào! Mình là **Cáo nhỏ Foxy — AI Tutor** 🦊. Bôi đen từ bất kỳ trên màn hình hoặc hỏi mình về **Từ vựng U1–6**, **Mẹo B2→C1 / Hedging**, hay **dán bài Argumentative Essay để chấm thử theo Rubric 30đ** nhé!',
-      modeTag: geminiApiKey ? 'Gemini 2.5' : 'Local CTD2 Engine',
+        'Xin chào! Mình là **Foxy AI Tutor** 🦊. Bôi đen từ bất kỳ trên màn hình hoặc hỏi Foxy về **Từ vựng U1–6**, **Mẹo B2→C1 / Hedging**, hay **dán bài Argumentative Essay để chấm thử theo Rubric 30đ** nhé!',
+      modeTag: 'Smart Local',
     },
   ]);
   const [input, setInput] = useState('');
@@ -408,12 +438,45 @@ export function FloatingAiTutor() {
   const [showSettings, setShowSettings] = useState(false);
   const [keyDraft, setKeyDraft] = useState(geminiApiKey);
   const [keySavedToast, setKeySavedToast] = useState(false);
+  const [testState, setTestState] = useState<{
+    testing: boolean;
+    ok?: boolean;
+    message?: string;
+  }>({ testing: false });
+
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const lastHandledReqId = useRef<number | null>(null);
 
   useEffect(() => {
     setKeyDraft(geminiApiKey);
   }, [geminiApiKey]);
+
+  // Check Vercel /api/ai server key availability on boot
+  useEffect(() => {
+    let mounted = true;
+    checkAiServerStatus().then((status) => {
+      if (!mounted) return;
+      if (status.hasServerKey) {
+        setHasServerKey(true);
+        setIsGeminiLive(true);
+      } else if (geminiApiKey || import.meta.env?.VITE_GEMINI_API_KEY) {
+        setIsGeminiLive(true);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [geminiApiKey]);
+
+  // Close drawer with Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, setIsOpen]);
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -424,6 +487,14 @@ export function FloatingAiTutor() {
       const trimmed = promptText.trim();
       if (!trimmed) return;
 
+      const historySnapshot: AiHistoryItem[] = messages
+        .filter((m) => m.id !== 'welcome')
+        .slice(-6)
+        .map((m) => ({
+          role: m.role === 'user' ? 'user' : 'model',
+          text: m.content,
+        }));
+
       const userMsg: ChatMessage = {
         id: `u-${Date.now()}`,
         role: 'user',
@@ -433,78 +504,56 @@ export function FloatingAiTutor() {
       setMessages((prev) => [...prev, userMsg]);
       setIsLoading(true);
 
-      if (geminiApiKey) {
-        try {
-          const fullUserContent = contextText
-            ? `${trimmed}\n\n[Ngữ cảnh / Bài làm đính kèm]:\n${contextText}`
-            : trimmed;
+      const aiRes = await askFoxyAi({
+        prompt: trimmed,
+        contextText,
+        systemInstruction: CTD2_SYSTEM_PROMPT,
+        history: historySnapshot,
+        userApiKey: geminiApiKey,
+      });
 
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-              geminiApiKey
-            )}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                systemInstruction: {
-                  parts: [{ text: CTD2_SYSTEM_PROMPT }],
-                },
-                contents: [
-                  {
-                    role: 'user',
-                    parts: [{ text: fullUserContent }],
-                  },
-                ],
-                generationConfig: {
-                  temperature: 0.45,
-                  maxOutputTokens: 1100,
-                },
-              }),
-            }
-          );
-
-          if (res.ok) {
-            const data = await res.json();
-            const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-            if (aiText) {
-              setMessages((prev) => [
-                ...prev,
-                {
-                  id: `a-${Date.now()}`,
-                  role: 'assistant',
-                  content: aiText,
-                  modeTag: 'Gemini 2.5',
-                },
-              ]);
-              setIsLoading(false);
-              return;
-            }
-          }
-        } catch {
-          // Fall back cleanly to Smart Local Assistant
-        }
-      }
-
-      // Smart Local Assistant response
-      window.setTimeout(() => {
-        const localReply = generateSmartLocalResponse(trimmed, contextText);
+      if (aiRes.ok && aiRes.text) {
+        setIsGeminiLive(true);
         setMessages((prev) => [
           ...prev,
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: localReply,
-            modeTag: 'Local CTD2 Engine',
+            content: aiRes.text!,
+            modeTag: `Gemini Live (${aiRes.model || 'gemini-2.5-flash'})`,
           },
         ]);
         setIsLoading(false);
-      }, 240);
+        return;
+      }
+
+      // If an actual remote request failed (or server returned 400/401/403/429/500), surface the exact HTTP error transparently before showing Smart Local backup!
+      if (aiRes.attemptedRemote) {
+        setIsGeminiLive(false);
+      }
+
+      const localReply = generateSmartLocalResponse(trimmed, contextText);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: localReply,
+          modeTag: 'Smart Local CTD2 Engine',
+          apiErrorAlert: aiRes.attemptedRemote
+            ? {
+                status: aiRes.status || 500,
+                message: aiRes.errorMessage || 'Không thể kết nối tới Gemini API.',
+              }
+            : undefined,
+        },
+      ]);
+      setIsLoading(false);
     },
-    [geminiApiKey]
+    [geminiApiKey, messages]
   );
 
-  // Auto-handle openAiTutorWithPrompt requests from anywhere in the app!
+  // Auto-handle openAiTutorWithPrompt requests from anywhere in the app
   useEffect(() => {
     if (pendingRequest && pendingRequest.id !== lastHandledReqId.current) {
       lastHandledReqId.current = pendingRequest.id;
@@ -523,15 +572,42 @@ export function FloatingAiTutor() {
   };
 
   const handleSaveKey = () => {
-    setGeminiApiKey(keyDraft);
+    const clean = keyDraft.trim();
+    setGeminiApiKey(clean);
+    setIsGeminiLive(Boolean(clean || hasServerKey));
+    setTestState({ testing: false });
     setKeySavedToast(true);
     window.setTimeout(() => {
       setKeySavedToast(false);
-      setShowSettings(false);
-    }, 900);
+    }, 1200);
   };
 
-  // Lightweight markdown bold/italic line renderer
+  const handleTestConnection = async () => {
+    const candidateKey = keyDraft.trim();
+    if (candidateKey !== geminiApiKey) {
+      setGeminiApiKey(candidateKey);
+    }
+    setTestState({ testing: true });
+    const res = await testGeminiConnection(candidateKey);
+    if (res.ok) {
+      setIsGeminiLive(true);
+      setTestState({
+        testing: false,
+        ok: true,
+        message: `Kết nối thành công (${res.model || 'gemini-2.5-flash'})`,
+      });
+    } else {
+      setIsGeminiLive(false);
+      setTestState({
+        testing: false,
+        ok: false,
+        message: `HTTP ${res.status || 'Network'}: ${
+          res.errorMessage || 'Không thể xác thực khóa API.'
+        }`,
+      });
+    }
+  };
+
   const renderFormattedText = (text: string) => {
     return text.split('\n').map((line, i) => {
       const parts = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
@@ -560,233 +636,321 @@ export function FloatingAiTutor() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end">
+    <>
+      {/* Floating Trigger Button (hidden while Right Side Drawer is open) */}
+      {!isOpen && (
+        <div className="fixed bottom-4 right-4 z-40">
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.96 }}
+            onClick={() => setIsOpen(true)}
+            className="flex items-center gap-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 pl-2 pr-4 py-1.5 text-white shadow-xl shadow-emerald-900/20 ring-2 ring-[#FED7AA] hover:ring-[#FB923C] transition-all cursor-pointer"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FFF7ED] border border-[#FED7AA] overflow-hidden">
+              <FoxyMascot mood="idle" size={30} showAura={false} />
+            </div>
+            <div className="text-left">
+              <div className="text-xs font-extrabold leading-none flex items-center gap-1">
+                <span>Foxy AI Tutor</span>
+                <MessageSquareText className="w-3 h-3 text-[#FDBA74]" />
+              </div>
+              <div className="text-[10px] text-emerald-50 font-medium leading-tight mt-0.5 flex items-center gap-1">
+                {isGeminiLive && (
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                )}
+                <span>{isGeminiLive ? 'Gemini Live' : 'Hỏi đáp & Chấm bài'}</span>
+              </div>
+            </div>
+          </motion.button>
+        </div>
+      )}
+
+      {/* Sleek Right Side Drawer (Desktop: fixed top-16 right-4 bottom-4 w-[400px] sm:w-[420px]; Mobile: fixed inset-0) */}
       <AnimatePresence>
         {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 18, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 18, scale: 0.95 }}
-            transition={{ duration: 0.18 }}
-            className="mb-3 w-[345px] sm:w-[395px] max-h-[80vh] flex flex-col rounded-3xl bg-white shadow-2xl shadow-emerald-950/20 border border-emerald-200 overflow-hidden"
-          >
-            {/* Chat Header */}
-            <div className="bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 px-4 py-3 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="rounded-xl bg-[#FFF7ED] p-0.5 shadow-sm ring-2 ring-[#FED7AA]">
-                  <LeafyMascot mood="cheer" size={36} showAura={false} />
+          <>
+            {/* Mobile / Subtle Click-Outside Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsOpen(false)}
+              className="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[1px] sm:bg-slate-900/10"
+            />
+
+            <motion.aside
+              data-ai-tutor-drawer="true"
+              initial={{ opacity: 0, x: 48 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 48 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="fixed inset-0 sm:inset-auto sm:top-16 sm:right-4 sm:bottom-4 sm:w-[420px] z-50 flex flex-col bg-white sm:rounded-2xl shadow-2xl shadow-slate-900/20 border border-emerald-200 overflow-hidden"
+            >
+              {/* Clean Contained Header — Zero Overflow / Zero Bleed */}
+              <div className="shrink-0 overflow-hidden bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-white flex items-center justify-between border-b border-emerald-700/20">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="h-10 w-10 shrink-0 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center overflow-hidden">
+                    <FoxyMascot mood="cheer" size={34} showAura={false} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="text-sm font-extrabold tracking-tight">Foxy AI Tutor</h3>
+                      {isGeminiLive ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/35 border border-emerald-300/50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-100">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                          Gemini Live
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FB923C]/90 px-2 py-0.5 text-[10px] font-bold text-white">
+                          Smart Local
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-emerald-50 truncate">
+                      Trợ lý Tiếng Anh Học thuật CTD2 • UEH
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm font-extrabold">Foxy AI Tutor</h3>
-                    <span className="rounded-full bg-[#FB923C]/90 px-2 py-0.5 text-[10px] font-bold text-white shadow-2xs">
-                      {geminiApiKey ? 'Gemini 2.5' : 'Smart Local'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-emerald-50">
-                    Trợ lý Tiếng Anh Học thuật CTD2 • UEH
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setShowSettings((s) => !s)}
-                  title="Cài đặt Gemini API Key"
-                  className={`rounded-xl p-1.5 transition-colors cursor-pointer ${
-                    showSettings ? 'bg-white/25 text-white' : 'hover:bg-white/15 text-emerald-50'
-                  }`}
-                >
-                  <Settings className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setMessages([
-                      {
-                        id: `welcome-${Date.now()}`,
-                        role: 'assistant',
-                        content:
-                          'Đã làm mới cuộc trò chuyện! Bạn muốn tra từ vựng, luyện Paraphrase hay chấm thử bài Argumentative Essay?',
-                        modeTag: geminiApiKey ? 'Gemini 2.5' : 'Local CTD2 Engine',
-                      },
-                    ])
-                  }
-                  title="Xóa lịch sử chat"
-                  className="rounded-xl p-1.5 hover:bg-white/15 text-emerald-50 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  title="Thu gọn"
-                  className="rounded-xl p-1.5 hover:bg-white/15 text-emerald-50 transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Collapsible Gemini API Key Settings */}
-            <AnimatePresence>
-              {showSettings && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="bg-emerald-50/90 border-b border-emerald-200 px-4 py-3 overflow-hidden"
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-900 mb-1">
-                    <KeyRound className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Gemini API Key (Tùy chọn)</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 mb-2">
-                    Lưu trực tiếp trên trình duyệt (`localStorage`). Khi để trống, hệ thống dùng{' '}
-                    <strong>Smart Local CTD2 Engine</strong> (tra từ U1–6 & chấm Rubric tự động).
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="password"
-                      value={keyDraft}
-                      onChange={(e) => setKeyDraft(e.target.value)}
-                      placeholder="AIzaSy..."
-                      className="flex-1 rounded-xl bg-white border border-emerald-300 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleSaveKey}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer"
-                    >
-                      {keySavedToast ? <Check className="w-3.5 h-3.5" /> : null}
-                      <span>{keySavedToast ? 'Đã lưu' : 'Lưu'}</span>
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Messages Feed */}
-            <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3 bg-[#F8FAFC] max-h-[370px]">
-              {messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${
-                    msg.role === 'user' ? 'items-end' : 'items-start'
-                  }`}
-                >
-                  <div
-                    className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs ${
-                      msg.role === 'user'
-                        ? 'bg-emerald-600 text-white rounded-br-sm'
-                        : 'bg-white text-slate-700 border border-slate-200/80 rounded-bl-sm'
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowSettings((s) => !s)}
+                    title="Cài đặt & Kiểm tra Gemini API"
+                    className={`rounded-xl p-1.5 transition-colors cursor-pointer ${
+                      showSettings
+                        ? 'bg-white/25 text-white'
+                        : 'hover:bg-white/15 text-emerald-50'
                     }`}
                   >
-                    {msg.contextSnippet && (
-                      <div className="mb-1.5 rounded-lg bg-emerald-700/60 px-2 py-1 text-[10px] text-emerald-100 line-clamp-2 italic">
-                        “{msg.contextSnippet}”
+                    <Settings className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMessages([
+                        {
+                          id: `welcome-${Date.now()}`,
+                          role: 'assistant',
+                          content:
+                            'Đã làm mới cuộc trò chuyện! Bạn muốn Foxy AI Tutor tra từ vựng, luyện Paraphrase hay chấm thử bài Argumentative Essay?',
+                          modeTag: isGeminiLive ? 'Gemini Live' : 'Smart Local CTD2 Engine',
+                        },
+                      ])
+                    }
+                    title="Xóa lịch sử chat"
+                    className="rounded-xl p-1.5 hover:bg-white/15 text-emerald-50 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    title="Đóng Foxy AI Tutor"
+                    className="rounded-xl p-1.5 hover:bg-white/15 text-emerald-50 transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Collapsible Gemini API Key & Live Connection Test Panel */}
+              <AnimatePresence initial={false}>
+                {showSettings && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="shrink-0 bg-emerald-50/95 border-b border-emerald-200 px-4 py-3 overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-950">
+                        <KeyRound className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Cấu hình Gemini API</span>
+                      </div>
+                      {hasServerKey && (
+                        <span className="rounded-full bg-emerald-100 border border-emerald-300 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                          ✓ Server Key sẵn sàng
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-600 mb-2 leading-snug">
+                      Ưu tiên khóa cá nhân (lưu `localStorage`), nếu để trống sẽ tự dùng khóa Vercel{' '}
+                      <code>/api/ai</code> hoặc dự phòng <strong>Smart Local Engine</strong>.
+                    </p>
+
+                    <div className="flex items-center gap-2 mb-2">
+                      <input
+                        type="password"
+                        value={keyDraft}
+                        onChange={(e) => setKeyDraft(e.target.value)}
+                        placeholder={
+                          hasServerKey
+                            ? 'Đang dùng khóa Server (nhập để ghi đè)...'
+                            : 'Dán Gemini API Key (AIzaSy...)'
+                        }
+                        className="flex-1 rounded-xl bg-white border border-emerald-300 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveKey}
+                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer"
+                      >
+                        {keySavedToast ? <Check className="w-3.5 h-3.5" /> : null}
+                        <span>{keySavedToast ? 'Đã lưu' : 'Lưu'}</span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        disabled={testState.testing}
+                        onClick={handleTestConnection}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#FFF7ED] border border-[#FED7AA] px-3 py-1.5 text-xs font-extrabold text-[#C2410C] shadow-2xs transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {testState.testing ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA580C]" />
+                        ) : (
+                          <PlugZap className="w-3.5 h-3.5 text-[#EA580C]" />
+                        )}
+                        <span>
+                          {testState.testing ? 'Đang kiểm tra...' : 'Kiểm tra kết nối API'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {testState.message && (
+                      <div
+                        className={`mt-2 flex items-start gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold border ${
+                          testState.ok
+                            ? 'bg-emerald-100/90 border-emerald-300 text-emerald-900'
+                            : 'bg-rose-50 border-rose-200 text-rose-800'
+                        }`}
+                      >
+                        {testState.ok ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        ) : (
+                          <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                        )}
+                        <span className="break-words">{testState.message}</span>
                       </div>
                     )}
-                    {msg.role === 'assistant' ? (
-                      <div>{renderFormattedText(msg.content)}</div>
-                    ) : (
-                      <p className="leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Messages Feed (expands full height of side drawer) */}
+              <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3 bg-[#F8FAFC]">
+                {messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`flex flex-col ${
+                      msg.role === 'user' ? 'items-end' : 'items-start'
+                    }`}
+                  >
+                    <div
+                      className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs ${
+                        msg.role === 'user'
+                          ? 'bg-emerald-600 text-white rounded-br-sm'
+                          : 'bg-white text-slate-700 border border-slate-200/90 rounded-bl-sm'
+                      }`}
+                    >
+                      {msg.contextSnippet && (
+                        <div className="mb-1.5 rounded-lg bg-emerald-700/60 px-2 py-1 text-[10px] text-emerald-100 line-clamp-2 italic">
+                          “{msg.contextSnippet}”
+                        </div>
+                      )}
+
+                      {msg.apiErrorAlert && (
+                        <div className="mb-2 rounded-xl bg-rose-50 border border-rose-200 px-2.5 py-2 text-[11px] text-rose-800">
+                          <div className="font-extrabold flex items-center gap-1 text-rose-700">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Lỗi Gemini API (HTTP {msg.apiErrorAlert.status})</span>
+                          </div>
+                          <p className="mt-0.5 text-[10.5px] leading-snug break-words">
+                            {msg.apiErrorAlert.message}
+                          </p>
+                          <p className="mt-1 text-[10px] font-semibold text-slate-500">
+                            ↳ Đang hiển thị câu trả lời dự phòng từ Smart Local CTD2 Engine:
+                          </p>
+                        </div>
+                      )}
+
+                      {msg.role === 'assistant' ? (
+                        <div>{renderFormattedText(msg.content)}</div>
+                      ) : (
+                        <p className="leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                      )}
+                    </div>
+                    {msg.role === 'assistant' && msg.modeTag && (
+                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 px-1">
+                        {msg.modeTag.startsWith('Gemini') ? (
+                          <Sparkles className="w-2.5 h-2.5 text-emerald-500" />
+                        ) : (
+                          <Cpu className="w-2.5 h-2.5 text-teal-600" />
+                        )}
+                        {msg.modeTag}
+                      </span>
                     )}
                   </div>
-                  {msg.role === 'assistant' && msg.modeTag && (
-                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 px-1">
-                      {msg.modeTag === 'Gemini 2.5' ? (
-                        <Sparkles className="w-2.5 h-2.5 text-emerald-500" />
-                      ) : (
-                        <Cpu className="w-2.5 h-2.5 text-teal-600" />
-                      )}
-                      {msg.modeTag}
-                    </span>
-                  )}
-                </div>
-              ))}
+                ))}
 
-              {isLoading && (
-                <div className="flex items-center gap-2 text-xs text-emerald-700 font-semibold px-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Leafy đang phân tích...</span>
-                </div>
-              )}
-              <div ref={scrollEndRef} />
-            </div>
+                {isLoading && (
+                  <div className="flex items-center gap-2 text-xs text-emerald-700 font-semibold px-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Foxy đang phân tích...</span>
+                  </div>
+                )}
+                <div ref={scrollEndRef} />
+              </div>
 
-            {/* Quick Prompt Chips */}
-            <div className="px-3 py-1.5 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {QUICK_PROMPTS.map((qp) => (
-                <button
-                  key={qp}
-                  type="button"
-                  disabled={isLoading}
-                  onClick={() => sendPrompt(qp)}
-                  className="shrink-0 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors cursor-pointer"
-                >
-                  {qp}
-                </button>
-              ))}
-            </div>
+              {/* Quick Prompt Chips */}
+              <div className="shrink-0 px-3.5 py-2 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {QUICK_PROMPTS.map((qp) => (
+                  <button
+                    key={qp}
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => sendPrompt(qp)}
+                    className="shrink-0 rounded-full bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FED7AA] px-2.5 py-1 text-[11px] font-bold text-[#C2410C] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {qp}
+                  </button>
+                ))}
+              </div>
 
-            {/* Input Form */}
-            <form
-              onSubmit={handleFormSubmit}
-              className="p-2.5 bg-white border-t border-slate-200/80 flex items-end gap-2"
-            >
-              <textarea
-                rows={1}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleFormSubmit(e);
-                  }
-                }}
-                placeholder="Hỏi từ vựng, mẹo C1 hoặc dán bài Essay để chấm..."
-                className="flex-1 max-h-24 resize-none rounded-2xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
-              />
-              <button
-                type="submit"
-                disabled={!input.trim() || isLoading}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white shadow-sm transition-colors cursor-pointer"
-                aria-label="Gửi tin nhắn"
+              {/* Input Form */}
+              <form
+                onSubmit={handleFormSubmit}
+                className="shrink-0 p-3 bg-white border-t border-slate-200/80 flex items-end gap-2"
               >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
-          </motion.div>
+                <textarea
+                  rows={2}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleFormSubmit(e);
+                    }
+                  }}
+                  placeholder="Hỏi Foxy về từ vựng, mẹo C1 hoặc dán bài Essay để chấm..."
+                  className="flex-1 max-h-28 resize-none rounded-2xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                />
+                <button
+                  type="submit"
+                  disabled={!input.trim() || isLoading}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white shadow-sm transition-colors cursor-pointer"
+                  aria-label="Gửi tin nhắn"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            </motion.aside>
+          </>
         )}
       </AnimatePresence>
-
-      {/* Bottom-Right Floating Chat Trigger Bubble */}
-      <motion.button
-        type="button"
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.96 }}
-        onClick={() => setIsOpen((o) => !o)}
-        className="flex items-center gap-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 pl-2 pr-4 py-1.5 text-white shadow-xl shadow-emerald-900/20 ring-2 ring-[#FED7AA] hover:ring-[#FB923C] hover:shadow-2xl transition-all cursor-pointer"
-      >
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FFF7ED] border border-[#FED7AA]">
-          {isOpen ? (
-            <X className="w-4 h-4 text-[#EA580C]" />
-          ) : (
-            <LeafyMascot mood="idle" size={30} showAura={false} />
-          )}
-        </div>
-        <div className="text-left">
-          <div className="text-xs font-extrabold leading-none flex items-center gap-1">
-            <span>AI Tutor</span>
-            <MessageSquareText className="w-3 h-3 text-[#FDBA74]" />
-          </div>
-          <div className="text-[10px] text-emerald-50 font-medium leading-tight mt-0.5">
-            {geminiApiKey ? 'Gemini Ready' : 'Hỏi đáp & Chấm bài'}
-          </div>
-        </div>
-      </motion.button>
-    </div>
+    </>
   );
 }

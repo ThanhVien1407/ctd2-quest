@@ -894,7 +894,7 @@ export const VOCAB_ITEMS: VocabItem[] = [
     "unit": 2,
     "isCoreExamUnit": true,
     "synonyms": [
-      "interidisciplinary",
+      "interdisciplinary",
       "cross-disciplinary"
     ],
     "topic": "Core HCI"

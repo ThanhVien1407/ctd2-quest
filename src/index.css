@@ -47,3 +47,9 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #fb923c;
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+}

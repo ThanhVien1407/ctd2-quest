@@ -9,6 +9,7 @@ import { TopHeaderBar } from './components/roadmap/TopHeaderBar';
 import { ListeningStage } from './components/stages/ListeningStage';
 import { MockExamStage } from './components/stages/MockExamStage';
 import { ReadingStage } from './components/stages/ReadingStage';
+import { TheoryStage } from './components/stages/TheoryStage';
 import { VocabStage } from './components/stages/VocabStage';
 import { WritingStage } from './components/stages/WritingStage';
 import { useApp } from './context/AppContext';
@@ -16,12 +17,18 @@ import type { MascotMood, StageId } from './types/app';
 
 export function App() {
   const { setMascot } = useApp();
-  const [activeView, setActiveView] = useState<'roadmap' | StageId>('roadmap');
+  const [activeView, setActiveView] = useState<'roadmap' | 'theory' | StageId>('roadmap');
   const [initialNodeId, setInitialNodeId] = useState<string | undefined>(undefined);
   const [navNonce, setNavNonce] = useState(0);
 
   const handleNavigateRoadmap = useCallback(() => {
     setActiveView('roadmap');
+    setInitialNodeId(undefined);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleNavigateTheory = useCallback(() => {
+    setActiveView('theory');
     setInitialNodeId(undefined);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -47,6 +54,7 @@ export function App() {
       <TopHeaderBar
         activeView={activeView}
         onNavigateRoadmap={handleNavigateRoadmap}
+        onNavigateTheory={handleNavigateTheory}
         onNavigateStage={handleNavigateStage}
       />
 
@@ -61,6 +69,21 @@ export function App() {
               transition={{ duration: 0.18 }}
             >
               <RoadmapView onSelectStageNode={handleNavigateStage} />
+            </motion.div>
+          )}
+
+          {activeView === 'theory' && (
+            <motion.div
+              key="theory-view"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18 }}
+            >
+              <TheoryStage
+                onBackToRoadmap={handleNavigateRoadmap}
+                onNavigateStage={handleNavigateStage}
+              />
             </motion.div>
           )}
 
@@ -147,7 +170,9 @@ export function App() {
       </main>
 
       {/* Transient 2.0s Top-Right pointer-events-none Mascot/XP Pill Toast */}
-      <StageMascotCompanion activeStage={activeView === 'roadmap' ? undefined : activeView} />
+      <StageMascotCompanion
+        activeStage={activeView === 'roadmap' || activeView === 'theory' ? undefined : activeView}
+      />
 
       {/* Global Widgets active on EVERY page */}
       <SmartSelectionPopup />

@@ -37,7 +37,7 @@ export function StageMascotCompanion({ activeStage: _activeStage }: { activeStag
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: 28, scale: 0.95 }}
           transition={{ duration: 0.18, ease: 'easeOut' }}
-          className="fixed top-16 right-4 z-50 pointer-events-none flex items-center gap-2 rounded-full bg-white/96 backdrop-blur-md pl-1.5 pr-4 py-1.5 shadow-lg shadow-orange-950/10 border border-[#FED7AA] ring-2 ring-[#FFF7ED] max-w-[330px]"
+          className="fixed top-16 right-4 z-50 pointer-events-none flex items-center gap-2 rounded-full bg-white/96 backdrop-blur-md pl-1.5 pr-4 py-1.5 shadow-lg shadow-orange-950/10 border border-[#FED7AA] ring-2 ring-[#FFF7ED] max-w-[330px] print:hidden"
         >
           <div className="shrink-0 rounded-full bg-[#FFF7ED] p-0.5 border border-[#FFEDD5] overflow-hidden">
             <FoxyMascot mood={mascotMood} size={28} showAura={false} />

@@ -500,7 +500,7 @@ export function SmartSelectionPopup() {
               ? 'translate(-50%, 0)'
               : 'translate(-50%, -100%)',
           }}
-          className="z-50 w-[320px] rounded-2xl bg-white/98 backdrop-blur-md p-3.5 shadow-2xl shadow-emerald-950/20 border border-emerald-200 text-slate-800"
+          className="z-50 w-[320px] rounded-2xl bg-white/98 backdrop-blur-md p-3.5 shadow-2xl shadow-emerald-950/20 border border-emerald-200 text-slate-800 print:hidden"
         >
           {/* Header Row: Selected Word + POS + Source Badge */}
           <div className="flex items-start justify-between gap-2 mb-1.5">

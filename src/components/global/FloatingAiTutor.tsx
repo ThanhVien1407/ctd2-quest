@@ -691,7 +691,7 @@ export function FloatingAiTutor() {
     <>
       {/* Floating Trigger Button (Mobile: compact 52px circular Foxy + status dot; Desktop md+: full pill with label) */}
       {!isOpen && (
-        <div className="fixed bottom-4 right-4 z-40">
+        <div className="fixed bottom-4 right-4 z-40 print:hidden">
           <motion.button
             type="button"
             whileHover={{ scale: 1.04 }}
@@ -736,7 +736,7 @@ export function FloatingAiTutor() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsOpen(false)}
-              className="fixed inset-0 z-[90] md:z-40 bg-slate-900/25 backdrop-blur-[1px] md:bg-slate-900/10"
+              className="fixed inset-0 z-[90] md:z-40 bg-slate-900/25 backdrop-blur-[1px] md:bg-slate-900/10 print:hidden"
             />
 
             <motion.aside
@@ -746,7 +746,7 @@ export function FloatingAiTutor() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 48 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="fixed inset-0 w-full max-w-full h-[100dvh] rounded-none z-[100] md:inset-auto md:top-16 md:right-4 md:bottom-4 md:h-auto md:w-[420px] md:max-w-[420px] md:rounded-2xl md:z-50 flex flex-col bg-white shadow-2xl shadow-slate-900/20 md:border md:border-emerald-200 overflow-hidden"
+              className="fixed inset-0 w-full max-w-full h-[100dvh] rounded-none z-[100] md:inset-auto md:top-16 md:right-4 md:bottom-4 md:h-auto md:w-[420px] md:max-w-[420px] md:rounded-2xl md:z-50 flex flex-col bg-white shadow-2xl shadow-slate-900/20 md:border md:border-emerald-200 overflow-hidden print:hidden"
             >
               {/* Clean Contained Header — iOS Safe-Area Top Padding on Mobile */}
               <div className="shrink-0 overflow-hidden bg-gradient-to-r from-emerald-600 to-teal-600 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3 pb-3 text-white flex items-center justify-between border-b border-emerald-700/20">

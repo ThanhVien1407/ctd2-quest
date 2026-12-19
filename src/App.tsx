@@ -1,9 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Analytics } from '@vercel/analytics/react';
-import { LoginModal } from './components/auth/LoginModal';
+import { Loader2 } from 'lucide-react';
+import { LoginGate } from './components/LoginGate';
 import { FloatingAiTutor } from './components/global/FloatingAiTutor';
 import { SmartSelectionPopup } from './components/global/SmartSelectionPopup';
+import { LeafyMascot as FoxyMascot } from './components/mascot/LeafyMascot';
 import { StageMascotCompanion } from './components/mascot/StageMascotCompanion';
 import { PromoVideoModal } from './components/PromoVideoModal';
 import { RoadmapView } from './components/roadmap/RoadmapView';
@@ -17,10 +19,12 @@ import { TheoryStage } from './components/stages/TheoryStage';
 import { VocabStage } from './components/stages/VocabStage';
 import { WritingStage } from './components/stages/WritingStage';
 import { useApp } from './context/AppContext';
+import { useAuth } from './contexts/AuthContext';
 import type { MascotMood, StageId } from './types/app';
 
 export function App() {
   const { setMascot } = useApp();
+  const { user, loading } = useAuth();
   const [activeView, setActiveView] = useState<AppActiveView>('roadmap');
   const [initialNodeId, setInitialNodeId] = useState<string | undefined>(undefined);
   const [navNonce, setNavNonce] = useState(0);
@@ -71,6 +75,33 @@ export function App() {
     activeView === 'reading' ||
     activeView === 'writing' ||
     activeView === 'mock';
+
+  if (loading) {
+    return (
+      <div className="min-h-screen w-full bg-gradient-to-br from-[#F0FDF9] via-white to-[#E6FAF5] text-slate-800 flex flex-col items-center justify-center p-6">
+        <div className="rounded-3xl bg-[#FFF7ED] p-3 border-2 border-[#FED7AA] shadow-lg shadow-orange-100/70 mb-4">
+          <FoxyMascot mood="idle" size={76} showAura />
+        </div>
+        <div className="text-xl font-extrabold tracking-tight text-slate-900">
+          CTD2 <span className="text-[#00A884]">Quest</span>
+        </div>
+        <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/90 border border-emerald-100 px-4 py-2 text-xs sm:text-sm font-bold text-[#008A6C] shadow-xs">
+          <Loader2 className="w-4 h-4 animate-spin text-[#00A884]" />
+          <span>Đang kiểm tra phiên đăng nhập...</span>
+        </div>
+        <Analytics />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <LoginGate />
+        <Analytics />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F0FDF4] text-slate-800 flex flex-col overflow-x-hidden">
@@ -231,7 +262,6 @@ export function App() {
       {/* Global Widgets & Modals */}
       <SmartSelectionPopup />
       <FloatingAiTutor />
-      <LoginModal />
       <PromoVideoModal
         isOpen={isPromoOpen}
         onClose={() => setIsPromoOpen(false)}

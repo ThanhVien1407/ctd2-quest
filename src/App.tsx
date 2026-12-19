@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Analytics } from '@vercel/analytics/react';
 import { Loader2 } from 'lucide-react';
 import { LoginGate } from './components/LoginGate';
+import { AdminAccessModal } from './components/admin/AdminAccessModal';
 import { FloatingAiTutor } from './components/global/FloatingAiTutor';
 import { SmartSelectionPopup } from './components/global/SmartSelectionPopup';
 import { LeafyMascot as FoxyMascot } from './components/mascot/LeafyMascot';
@@ -20,6 +21,7 @@ import { VocabStage } from './components/stages/VocabStage';
 import { WritingStage } from './components/stages/WritingStage';
 import { useApp } from './context/AppContext';
 import { useAuth } from './contexts/AuthContext';
+import { isAccessAdmin } from './lib/supabase';
 import type { MascotMood, StageId } from './types/app';
 
 export function App() {
@@ -29,6 +31,8 @@ export function App() {
   const [initialNodeId, setInitialNodeId] = useState<string | undefined>(undefined);
   const [navNonce, setNavNonce] = useState(0);
   const [isPromoOpen, setIsPromoOpen] = useState(false);
+  const [isAdminAccessOpen, setIsAdminAccessOpen] = useState(false);
+  const canOpenAdminAccess = isAccessAdmin(user?.email);
 
   const handleNavigateRoadmap = useCallback(() => {
     setActiveView('roadmap');
@@ -113,6 +117,7 @@ export function App() {
         onNavigateLeaderboard={handleNavigateLeaderboard}
         onNavigateStage={handleNavigateStage}
         onOpenPromoVideo={() => setIsPromoOpen(true)}
+        onOpenAdminAccess={canOpenAdminAccess ? () => setIsAdminAccessOpen(true) : undefined}
       />
 
       <main className="flex-1 w-full">
@@ -270,6 +275,12 @@ export function App() {
           handleNavigateRoadmap();
         }}
       />
+      {canOpenAdminAccess && (
+        <AdminAccessModal
+          isOpen={isAdminAccessOpen}
+          onClose={() => setIsAdminAccessOpen(false)}
+        />
+      )}
       <Analytics />
     </div>
   );

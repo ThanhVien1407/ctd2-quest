@@ -10,6 +10,11 @@ import React, {
 import type { User } from '@supabase/supabase-js';
 import { useAiTutorBridge, useApp } from '../context/AppContext';
 import { isSupabaseConfigured, supabase, type UserProfile } from '../lib/supabase';
+import {
+  clearAccessSession,
+  useAccessTracker,
+  type OnlineUserPresence,
+} from '../hooks/useAccessTracker';
 
 const BEST_DUEL_STORAGE_KEY = 'ctd2_best_duel_v1';
 
@@ -19,6 +24,9 @@ export interface AuthContextValue {
   loading: boolean;
   bestDuelScore: number;
   isLoginModalOpen: boolean;
+  onlineUsers: OnlineUserPresence[];
+  onlineUserIds: string[];
+  presenceReady: boolean;
   openLoginModal: () => void;
   closeLoginModal: () => void;
   signInWithGoogle: () => Promise<void>;
@@ -72,6 +80,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [bestDuelScore, setBestDuelScore] = useState<number>(() => loadLocalBestDuelScore());
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+
+  const { onlineUsers, onlineUserIds, presenceReady } = useAccessTracker(user);
 
   // Refs to keep latest local values and cloud sync watermark without double-counting weekly_xp
   const localXpRef = useRef(xp);
@@ -330,8 +340,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
+    const prevUserId = activeUserRef.current?.id;
     try {
       await supabase.auth.signOut();
+      clearAccessSession(prevUserId);
       syncedUserIdRef.current = null;
       activeUserRef.current = null;
       setUser(null);
@@ -350,6 +362,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       bestDuelScore,
       isLoginModalOpen,
+      onlineUsers,
+      onlineUserIds,
+      presenceReady,
       openLoginModal,
       closeLoginModal,
       signInWithGoogle,
@@ -362,6 +377,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       bestDuelScore,
       isLoginModalOpen,
+      onlineUsers,
+      onlineUserIds,
+      presenceReady,
       openLoginModal,
       closeLoginModal,
       signInWithGoogle,

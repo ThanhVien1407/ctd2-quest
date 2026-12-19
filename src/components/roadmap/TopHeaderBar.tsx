@@ -13,6 +13,7 @@ import {
   Map,
   PenTool,
   PlayCircle,
+  ShieldCheck,
   Swords,
   Trophy,
   Volume2,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { isAccessAdmin } from '../../lib/supabase';
 import type { StageId } from '../../types/app';
 import { getRankByXp } from '../../utils/rankUtils';
 import { soundEngine } from '../../utils/soundEngine';
@@ -37,6 +39,7 @@ export interface TopHeaderBarProps {
   onNavigateLeaderboard: () => void;
   onNavigateStage: (stage: StageId, initialNodeId?: string) => void;
   onOpenPromoVideo: () => void;
+  onOpenAdminAccess?: () => void;
 }
 
 const NAV_TABS: {
@@ -77,9 +80,11 @@ export function TopHeaderBar({
   onNavigateLeaderboard,
   onNavigateStage,
   onOpenPromoVideo,
+  onOpenAdminAccess,
 }: TopHeaderBarProps) {
   const { xp, streak, completedNodes, savedWords, mistakes } = useApp();
   const { user, profile, openLoginModal, signOut } = useAuth();
+  const canOpenAdminAccess = isAccessAdmin(user?.email);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
@@ -241,23 +246,34 @@ export function TopHeaderBar({
             <span className="hidden min-[1360px]:inline">Đấu trường</span>
           </button>
 
-          {/* Xếp hạng (Leaderboard) */}
+          {/* Xếp hạng (Leaderboard) - Highlighted NEW/HOT */}
           <button
             type="button"
             onClick={() => {
               soundEngine.playClick();
               onNavigateLeaderboard();
             }}
-            title="Bảng xếp hạng UEH"
-            aria-label="Xếp hạng"
-            className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded-xl px-1.5 min-[1360px]:px-2 py-1 text-[11.5px] font-extrabold border transition-all cursor-pointer ${
+            title="Bảng xếp hạng UEH — Tính năng HOT"
+            aria-label="Bảng xếp hạng Top"
+            className={`relative mr-1 whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11.5px] font-black border transition-all cursor-pointer ${
               activeView === 'leaderboard'
-                ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
-                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                ? 'bg-gradient-to-r from-amber-500 via-yellow-500 to-orange-500 text-white border-yellow-200 shadow-[0_0_16px_rgba(245,158,11,0.65)] ring-2 ring-amber-300'
+                : 'bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-400 hover:from-amber-400 hover:via-yellow-400 hover:to-orange-400 text-amber-950 border-amber-500/80 shadow-[0_0_12px_rgba(245,158,11,0.45)] ring-1 ring-yellow-200/80 hover:scale-[1.03]'
             }`}
           >
-            <Trophy className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden min-[1360px]:inline">Xếp hạng</span>
+            <Trophy
+              className={`w-3.5 h-3.5 shrink-0 stroke-[2.4] ${
+                activeView === 'leaderboard' ? 'text-white' : 'text-amber-900'
+              }`}
+            />
+            <span>Top</span>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-2 -right-2 inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 px-1 py-0.5 text-[7.5px] font-black leading-none tracking-tight text-white border border-white shadow-xs"
+            >
+              <span className="w-1 h-1 rounded-full bg-yellow-200 animate-pulse" />
+              HOT
+            </span>
           </button>
 
           {/* Giới thiệu (48s Promo Video) */}
@@ -447,11 +463,26 @@ export function TopHeaderBar({
                         setMenuOpen(false);
                         onNavigateLeaderboard();
                       }}
-                      className="w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors cursor-pointer"
                     >
-                      <Trophy className="w-3.5 h-3.5 text-emerald-600" />
+                      <Trophy className="w-3.5 h-3.5 text-amber-500" />
                       <span>Bảng xếp hạng</span>
                     </button>
+
+                    {canOpenAdminAccess && onOpenAdminAccess && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setMenuOpen(false);
+                          onOpenAdminAccess();
+                        }}
+                        className="w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-extrabold text-indigo-700 bg-gradient-to-r from-indigo-50 to-violet-50 hover:from-indigo-100 hover:to-violet-100 border border-indigo-200/80 transition-colors cursor-pointer"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                        <span>Quản lý truy cập</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"

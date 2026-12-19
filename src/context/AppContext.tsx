@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { getRankByXp } from '../utils/rankUtils';
+import { soundEngine } from '../utils/soundEngine';
 import type {
   AppContextValue,
   MascotMood,
@@ -34,6 +36,7 @@ interface AiTutorBridgeValue {
   pendingRequest: AiTutorRequest | null;
   clearPendingRequest: () => void;
   mascotEventSeq: number;
+  hydrateProgress: (cloudXp: number, cloudStreak: number) => void;
 }
 
 const DEFAULT_MASCOT_MESSAGES: Record<MascotMood, string> = {
@@ -156,12 +159,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (amount: number, reason?: string) => {
       if (!Number.isFinite(amount) || amount <= 0) return;
       const rounded = Math.round(amount);
-      setState((prev) => ({
-        ...prev,
-        xp: prev.xp + rounded,
-        lastActiveDate: getLocalDateString(),
-      }));
+      let rankedUp = false;
+      setState((prev) => {
+        const nextXp = prev.xp + rounded;
+        if (getRankByXp(nextXp).id !== getRankByXp(prev.xp).id) {
+          rankedUp = true;
+        }
+        return {
+          ...prev,
+          xp: nextXp,
+          lastActiveDate: getLocalDateString(),
+        };
+      });
       setMascot('cheer', reason ? `+${rounded} XP • ${reason}` : `+${rounded} XP thưởng nóng!`);
+      const isDuelReason = Boolean(reason && /đấu trường|duel/i.test(reason));
+      if (rankedUp) {
+        soundEngine.playGlory();
+      } else if (!isDuelReason) {
+        soundEngine.playCorrect(1);
+      }
     },
     [setMascot]
   );
@@ -184,6 +200,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (newlyCompleted) {
+        soundEngine.playGlory();
         setMascot('celebrate', `Hoàn thành mốc học tập! +${Math.round(xpReward)} XP`);
         try {
           confetti({
@@ -216,6 +233,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (openedNow) {
+        soundEngine.playGlory();
         setMascot('party', `Mở rương kho báu! +${Math.round(xpReward)} XP!`);
         try {
           confetti({
@@ -275,6 +293,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const recordMistake = useCallback((mistakeInput: Omit<MistakeItem, 'id' | 'timestamp'>) => {
+    soundEngine.playWrong();
     setState((prev) => {
       const existingIdx = prev.mistakes.findIndex(
         (m) =>
@@ -367,6 +386,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPendingRequest(null);
   }, []);
 
+  const hydrateProgress = useCallback((cloudXp: number, cloudStreak: number) => {
+    setState((prev) => {
+      const nextXp = Number.isFinite(cloudXp) ? Math.max(prev.xp, Math.round(cloudXp)) : prev.xp;
+      const nextStreak = Number.isFinite(cloudStreak)
+        ? Math.max(prev.streak, Math.round(cloudStreak))
+        : prev.streak;
+      if (nextXp === prev.xp && nextStreak === prev.streak) return prev;
+      return {
+        ...prev,
+        xp: nextXp,
+        streak: nextStreak,
+      };
+    });
+  }, []);
+
   const contextValue = useMemo<AppContextValue>(
     () => ({
       xp: state.xp,
@@ -416,8 +450,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       pendingRequest,
       clearPendingRequest,
       mascotEventSeq,
+      hydrateProgress,
     }),
-    [isTutorOpen, pendingRequest, clearPendingRequest, mascotEventSeq]
+    [isTutorOpen, pendingRequest, clearPendingRequest, mascotEventSeq, hydrateProgress]
   );
 
   return (

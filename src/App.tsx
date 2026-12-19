@@ -1,11 +1,15 @@
 import React, { useCallback, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Analytics } from '@vercel/analytics/react';
+import { LoginModal } from './components/auth/LoginModal';
 import { FloatingAiTutor } from './components/global/FloatingAiTutor';
 import { SmartSelectionPopup } from './components/global/SmartSelectionPopup';
 import { StageMascotCompanion } from './components/mascot/StageMascotCompanion';
+import { PromoVideoModal } from './components/PromoVideoModal';
 import { RoadmapView } from './components/roadmap/RoadmapView';
-import { TopHeaderBar } from './components/roadmap/TopHeaderBar';
+import { TopHeaderBar, type AppActiveView } from './components/roadmap/TopHeaderBar';
+import { DuelArenaStage } from './components/stages/DuelArenaStage';
+import { LeaderboardStage } from './components/stages/LeaderboardStage';
 import { ListeningStage } from './components/stages/ListeningStage';
 import { MockExamStage } from './components/stages/MockExamStage';
 import { ReadingStage } from './components/stages/ReadingStage';
@@ -17,9 +21,10 @@ import type { MascotMood, StageId } from './types/app';
 
 export function App() {
   const { setMascot } = useApp();
-  const [activeView, setActiveView] = useState<'roadmap' | 'theory' | StageId>('roadmap');
+  const [activeView, setActiveView] = useState<AppActiveView>('roadmap');
   const [initialNodeId, setInitialNodeId] = useState<string | undefined>(undefined);
   const [navNonce, setNavNonce] = useState(0);
+  const [isPromoOpen, setIsPromoOpen] = useState(false);
 
   const handleNavigateRoadmap = useCallback(() => {
     setActiveView('roadmap');
@@ -29,6 +34,18 @@ export function App() {
 
   const handleNavigateTheory = useCallback(() => {
     setActiveView('theory');
+    setInitialNodeId(undefined);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleNavigateDuel = useCallback(() => {
+    setActiveView('duel');
+    setInitialNodeId(undefined);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleNavigateLeaderboard = useCallback(() => {
+    setActiveView('leaderboard');
     setInitialNodeId(undefined);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -48,6 +65,12 @@ export function App() {
   );
 
   const stageKey = `${activeView}-${initialNodeId || 'root'}-${navNonce}`;
+  const isLearningStage =
+    activeView === 'vocab' ||
+    activeView === 'listening' ||
+    activeView === 'reading' ||
+    activeView === 'writing' ||
+    activeView === 'mock';
 
   return (
     <div className="min-h-screen bg-[#F0FDF4] text-slate-800 flex flex-col overflow-x-hidden">
@@ -55,7 +78,10 @@ export function App() {
         activeView={activeView}
         onNavigateRoadmap={handleNavigateRoadmap}
         onNavigateTheory={handleNavigateTheory}
+        onNavigateDuel={handleNavigateDuel}
+        onNavigateLeaderboard={handleNavigateLeaderboard}
         onNavigateStage={handleNavigateStage}
+        onOpenPromoVideo={() => setIsPromoOpen(true)}
       />
 
       <main className="flex-1 w-full">
@@ -83,6 +109,36 @@ export function App() {
               <TheoryStage
                 onBackToRoadmap={handleNavigateRoadmap}
                 onNavigateStage={handleNavigateStage}
+              />
+            </motion.div>
+          )}
+
+          {activeView === 'duel' && (
+            <motion.div
+              key="duel-view"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18 }}
+            >
+              <DuelArenaStage
+                onBackToRoadmap={handleNavigateRoadmap}
+                onNavigateLeaderboard={handleNavigateLeaderboard}
+              />
+            </motion.div>
+          )}
+
+          {activeView === 'leaderboard' && (
+            <motion.div
+              key="leaderboard-view"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18 }}
+            >
+              <LeaderboardStage
+                onBackToRoadmap={handleNavigateRoadmap}
+                onNavigateDuel={handleNavigateDuel}
               />
             </motion.div>
           )}
@@ -170,13 +226,20 @@ export function App() {
       </main>
 
       {/* Transient 2.0s Top-Right pointer-events-none Mascot/XP Pill Toast */}
-      <StageMascotCompanion
-        activeStage={activeView === 'roadmap' || activeView === 'theory' ? undefined : activeView}
-      />
+      <StageMascotCompanion activeStage={isLearningStage ? activeView : undefined} />
 
-      {/* Global Widgets active on EVERY page */}
+      {/* Global Widgets & Modals */}
       <SmartSelectionPopup />
       <FloatingAiTutor />
+      <LoginModal />
+      <PromoVideoModal
+        isOpen={isPromoOpen}
+        onClose={() => setIsPromoOpen(false)}
+        onStartNow={() => {
+          setIsPromoOpen(false);
+          handleNavigateRoadmap();
+        }}
+      />
       <Analytics />
     </div>
   );

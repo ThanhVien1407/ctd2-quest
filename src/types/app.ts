@@ -49,9 +49,20 @@ export interface MockExamAttempt {
   };
 }
 
+export interface XpClaimItem {
+  xpKey: string;
+  amount: number;
+}
+
+export interface XpAwardOptions {
+  silentDuplicate?: boolean;
+  silent?: boolean;
+}
+
 export interface AppContextValue {
   xp: number;
   streak: number;
+  claimedXpIds: string[];
   completedNodes: string[];
   openedChests: string[];
   savedWords: SavedWord[];
@@ -60,13 +71,15 @@ export interface AppContextValue {
   geminiApiKey: string;
   mascotMood: MascotMood;
   mascotMessage: string;
-  addXp: (amount: number, reason?: string) => void;
+  hasClaimedXp: (xpKey: string) => boolean;
+  addXp: (amount: number, reason?: string, xpKey?: string, options?: XpAwardOptions) => boolean;
+  claimXpItems: (items: XpClaimItem[], reason?: string, options?: XpAwardOptions) => number;
   completeNode: (nodeId: string, xpReward?: number) => void;
   openChest: (chestId: string, xpReward?: number) => void;
   saveWord: (word: Omit<SavedWord, 'id' | 'addedAt'>) => void;
   removeSavedWord: (wordOrId: string) => void;
   recordMistake: (mistake: Omit<MistakeItem, 'id' | 'timestamp'>) => void;
-  resolveMistake: (id: string) => void;
+  resolveMistake: (id: string) => boolean;
   recordMockAttempt: (attempt: Omit<MockExamAttempt, 'id' | 'date'>) => void;
   setGeminiApiKey: (key: string) => void;
   setMascot: (mood: MascotMood, message?: string) => void;

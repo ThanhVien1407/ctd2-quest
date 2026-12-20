@@ -30,6 +30,7 @@ const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E'];
 interface QuestionAttempt {
   graded: boolean;
   isCorrect: boolean;
+  xpAwarded?: number;
   singlePick?: number;
   multiPicks?: number[];
   matchingPicks?: Record<number, string>;
@@ -43,6 +44,7 @@ interface WritingQuizModeProps {
 export function WritingQuizMode({ onNotifyMascot, onProgressChange }: WritingQuizModeProps) {
   const {
     addXp,
+    hasClaimedXp,
     completeNode,
     completedNodes,
     recordMistake,
@@ -174,17 +176,26 @@ export function WritingQuizMode({ onNotifyMascot, onProgressChange }: WritingQui
       }
 
       const isCorrect = pickedIdx === question.correctIndex;
+      let xpAwarded = 0;
+      if (isCorrect) {
+        const awarded = addXp(
+          10,
+          `Đúng ${question.numberLabel} (${activeDeck.title})`,
+          `writing:quiz:${question.id}`
+        );
+        xpAwarded = awarded ? 10 : 0;
+      }
+
       const nextAttempt: QuestionAttempt = {
         graded: true,
         isCorrect,
+        xpAwarded,
         singlePick: pickedIdx,
       };
       const nextMap = { ...attempts, [question.id]: nextAttempt };
       setAttempts(nextMap);
 
-      if (isCorrect) {
-        addXp(10, `Đúng ${question.numberLabel} (${activeDeck.title})`);
-      } else {
+      if (!isCorrect) {
         const opts = question.options ?? [];
         recordMistake({
           stage: 'writing',
@@ -244,17 +255,26 @@ export function WritingQuizMode({ onNotifyMascot, onProgressChange }: WritingQui
     const isCorrect =
       picked.length === expected.length && picked.every((val, idx) => val === expected[idx]);
 
+    let xpAwarded = 0;
+    if (isCorrect) {
+      const awarded = addXp(
+        15,
+        `Chọn chuẩn 3 câu Hedging (${question.numberLabel})`,
+        `writing:quiz:${question.id}`
+      );
+      xpAwarded = awarded ? 15 : 0;
+    }
+
     const nextAttempt: QuestionAttempt = {
       graded: true,
       isCorrect,
+      xpAwarded,
       multiPicks: picked,
     };
     const nextMap = { ...attempts, [question.id]: nextAttempt };
     setAttempts(nextMap);
 
-    if (isCorrect) {
-      addXp(15, `Chọn chuẩn 3 câu Hedging (${question.numberLabel})`);
-    } else {
+    if (!isCorrect) {
       const opts = question.options ?? [];
       recordMistake({
         stage: 'writing',
@@ -290,17 +310,26 @@ export function WritingQuizMode({ onNotifyMascot, onProgressChange }: WritingQui
     }
 
     const isCorrect = pairs.every((p, idx) => draftMatching[idx] === p.right);
+    let xpAwarded = 0;
+    if (isCorrect) {
+      const awarded = addXp(
+        20,
+        `Nối chuẩn 5 chức năng Hedging (${question.numberLabel})`,
+        `writing:quiz:${question.id}`
+      );
+      xpAwarded = awarded ? 20 : 0;
+    }
+
     const nextAttempt: QuestionAttempt = {
       graded: true,
       isCorrect,
+      xpAwarded,
       matchingPicks: { ...draftMatching },
     };
     const nextMap = { ...attempts, [question.id]: nextAttempt };
     setAttempts(nextMap);
 
-    if (isCorrect) {
-      addXp(20, `Nối chuẩn 5 chức năng Hedging (${question.numberLabel})`);
-    } else {
+    if (!isCorrect) {
       recordMistake({
         stage: 'writing',
         unit: question.unit,
@@ -644,8 +673,20 @@ Giải thích ngắn gọn tại sao đáp án đúng là tối ưu theo văn ph
             </span>
           </div>
 
-          <span className="text-[11px] font-bold text-emerald-700 shrink-0">
-            +{question.type === 'matching' ? 20 : question.type === 'multi' ? 15 : 10} XP
+          <span
+            className={`text-[11px] font-bold shrink-0 ${
+              (currentAttempt?.xpAwarded ?? 0) > 0
+                ? 'text-emerald-700'
+                : hasClaimedXp(`writing:quiz:${question.id}`)
+                ? 'text-slate-400'
+                : 'text-emerald-700'
+            }`}
+          >
+            {(currentAttempt?.xpAwarded ?? 0) > 0
+              ? `Đã nhận +${currentAttempt.xpAwarded} XP`
+              : hasClaimedXp(`writing:quiz:${question.id}`)
+              ? 'Ôn lại • +0 XP'
+              : `+${question.type === 'matching' ? 20 : question.type === 'multi' ? 15 : 10} XP`}
           </span>
         </div>
 
@@ -915,7 +956,12 @@ Giải thích ngắn gọn tại sao đáp án đúng là tối ưu theo văn ph
                     <>
                       <Award className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span className="text-xs font-bold text-emerald-900">
-                        Chính xác! Chuẩn kiến thức UEH LMS.
+                        Chính xác! Chuẩn kiến thức UEH LMS.{' '}
+                        <span className="ml-1 inline-flex rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700 border border-emerald-200">
+                          {(currentAttempt.xpAwarded ?? 0) > 0
+                            ? `+${currentAttempt.xpAwarded} XP`
+                            : 'Ôn lại • +0 XP'}
+                        </span>
                       </span>
                     </>
                   ) : (

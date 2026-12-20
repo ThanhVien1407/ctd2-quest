@@ -336,11 +336,11 @@ export function TopHeaderBar({
 
           {/* XP */}
           <div
-            title={`Chuỗi ${displayStreak} ngày • ${displayXp} XP`}
+            title={`Chuỗi ${displayStreak} ngày • ${displayXp.toLocaleString('vi-VN')} XP`}
             className="inline-flex items-center gap-0.5 rounded-xl bg-[#FFEDD5]/85 border border-[#FDBA74] px-1.5 py-0.5 text-[11px] font-extrabold text-[#C2410C] whitespace-nowrap"
           >
             <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#FB923C] text-[#EA580C] shrink-0" />
-            <span>{displayXp}</span>
+            <span>{displayXp.toLocaleString('vi-VN')}</span>
             <span className="hidden sm:inline">XP</span>
           </div>
 

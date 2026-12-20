@@ -78,7 +78,8 @@ function highlightTargets(text: string, targets: string[], badgeClass: string): 
 }
 
 export function ParaphraseDrillMode({ onNotifyMascot }: ParaphraseDrillModeProps) {
-  const { addXp, completeNode, completedNodes, setMascot, openAiTutorWithPrompt } = useApp();
+  const { addXp, hasClaimedXp, completeNode, completedNodes, setMascot, openAiTutorWithPrompt } =
+    useApp();
 
   const [techFilter, setTechFilter] = useState<'all' | ParaphraseTechnique>('all');
   const [activeDrillId, setActiveDrillId] = useState<string>(PARAPHRASE_DRILLS[0].id);
@@ -162,6 +163,8 @@ export function ParaphraseDrillMode({ onNotifyMascot }: ParaphraseDrillModeProps
     }
     setJustChecked(true);
     const alreadyDone = savedState.checkedIds.includes(activeDrill.id);
+    const xpKey = `writing:paraphrase:${activeDrill.id}`;
+    const alreadyClaimed = hasClaimedXp(xpKey);
     if (!alreadyDone) {
       const nextChecked = [...savedState.checkedIds, activeDrill.id];
       setSavedState((prev) => ({
@@ -170,11 +173,14 @@ export function ParaphraseDrillMode({ onNotifyMascot }: ParaphraseDrillModeProps
       }));
       if (nextChecked.length >= 5 && !completedNodes.includes('write-paraphrase')) {
         completeNode('write-paraphrase', 60);
-      } else {
-        addXp(15, `Hoàn thành câu Paraphrase (${activeDrill.unitLabel})`);
       }
+      addXp(15, `Hoàn thành câu Paraphrase (${activeDrill.unitLabel})`, xpKey, {
+        silentDuplicate: true,
+      });
+    } else if (!alreadyClaimed) {
+      addXp(15, `Hoàn thành câu Paraphrase (${activeDrill.unitLabel})`, xpKey);
     } else {
-      notify('cheer', 'Đã cập nhật bản đối chiếu Paraphrase C1!');
+      notify('cheer', 'Ôn lại • +0 XP • Đã cập nhật bản đối chiếu Paraphrase C1!');
     }
   };
 

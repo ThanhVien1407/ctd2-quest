@@ -24,7 +24,7 @@ import {
   type MockPartKey,
 } from '../../../data/mockTests';
 import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
-import type { MascotMood } from '../../../types/app';
+import type { MascotMood, XpClaimItem } from '../../../types/app';
 import { MockAudioPlayer } from './MockAudioPlayer';
 import { MockQuestionCard } from './MockQuestionCard';
 import { WritingRubricSelfGrader } from './WritingRubricSelfGrader';
@@ -87,7 +87,7 @@ export function PartPracticeMode({
   onMascotMood,
   onCompactHeaderChange,
 }: PartPracticeModeProps) {
-  const { addXp, completeNode, recordMistake, openAiTutorWithPrompt } = useApp();
+  const { addXp, claimXpItems, completeNode, recordMistake, openAiTutorWithPrompt } = useApp();
 
   const [selectedTestId, setSelectedTestId] = useState<string>(MOCK_TESTS[0]?.id ?? '');
   const [selectedPart, setSelectedPart] = useState<MockPartKey>('vocabulary');
@@ -234,8 +234,10 @@ export function PartPracticeMode({
       if (res) {
         res.mistakesToRecord.forEach((m) => recordMistake(m));
         if (res.isFullyCorrect) {
-          addXp(5);
-          onMascotMood?.('cheer', 'Chuẩn xác! +5 XP');
+          const awarded = addXp(5, undefined, `mock:${activeTest.id}:${questionId}`, {
+            silentDuplicate: true,
+          });
+          onMascotMood?.('cheer', awarded ? 'Chuẩn xác! +5 XP' : 'Chuẩn xác! • Ôn lại • +0 XP');
         }
       }
     },
@@ -368,22 +370,43 @@ export function PartPracticeMode({
     setIsSubmitted(true);
     setTimerRunning(false);
 
+    let earnedXp = 0;
     if (selectedPart !== 'writing') {
+      const claimItems: XpClaimItem[] = [];
       partQuestions.forEach((q) => {
         const g = gradedMap[q.id];
         if (g) {
           g.mistakesToRecord.forEach((m) => recordMistake(m));
+          if (g.isFullyCorrect) {
+            claimItems.push({
+              xpKey: `mock:${activeTest.id}:${q.id}`,
+              amount: 5,
+            });
+          }
         }
       });
+      earnedXp = claimXpItems(
+        claimItems,
+        `Hoàn thành luyện ${activePartMeta.label} (${activeTest.code})`,
+        { silentDuplicate: true }
+      );
+    } else {
+      const awarded = addXp(
+        25,
+        `Hoàn thành luyện ${activePartMeta.label} (${activeTest.code})`,
+        `mock:${activeTest.id}:part-writing`,
+        { silentDuplicate: true }
+      );
+      earnedXp = awarded ? 25 : 0;
     }
 
     completeNode('mock-parts', 60);
-    addXp(25, `Hoàn thành luyện ${activePartMeta.label} (${activeTest.code})`);
+    const xpTag = earnedXp > 0 ? `+${earnedXp} XP` : 'Ôn lại • +0 XP';
     onMascotMood?.(
       'celebrate',
       selectedPart === 'writing'
-        ? 'Đã mở khóa Bài mẫu Writing & Rubric tự chấm 30đ!'
-        : `Hoàn tất ${activePartMeta.label}: đạt ${partSummary.earned}/${partSummary.max} điểm!`
+        ? `Đã mở khóa Bài mẫu Writing & Rubric tự chấm 30đ (${xpTag})!`
+        : `Hoàn tất ${activePartMeta.label}: đạt ${partSummary.earned}/${partSummary.max} điểm (${xpTag})!`
     );
   };
 

@@ -115,7 +115,8 @@ function highlightPhrases(text: string, phrases: string[]): React.ReactNode {
 }
 
 export function WritingStudioMode({ onNotifyMascot }: WritingStudioModeProps) {
-  const { completeNode, addXp, setMascot, openAiTutorWithPrompt, completedNodes } = useApp();
+  const { completeNode, addXp, hasClaimedXp, setMascot, openAiTutorWithPrompt, completedNodes } =
+    useApp();
 
   const [promptFilter, setPromptFilter] = useState<PromptFilter>('all');
   const [selectedPromptId, setSelectedPromptId] = useState<string>(WRITING_PROMPTS[0].id);
@@ -389,10 +390,12 @@ Yêu cầu phản hồi ngắn gọn, rõ ràng:
 3. Chỉ ra các lỗi ngữ pháp/từ vựng/viết tắt (nếu có) và gợi ý nâng cấp 2 câu trong bài từ mức B2 lên chuẩn C1 Academic (dùng Hedging & Nominalization).`;
 
     openAiTutorWithPrompt(promptForAi, currentDraft);
+    const aiXpKey = `writing:studio:ai:${activePrompt.id}`;
     if (!completedNodes.includes('write-studio') && metrics.words >= Math.floor(activePrompt.minWords * 0.7)) {
       completeNode('write-studio', 80);
+      addXp(15, 'Gửi bài luận chấm theo Rubric CTD2', aiXpKey, { silentDuplicate: true });
     } else {
-      addXp(15, 'Gửi bài luận chấm theo Rubric CTD2');
+      addXp(15, 'Gửi bài luận chấm theo Rubric CTD2', aiXpKey);
     }
   };
 
@@ -405,10 +408,14 @@ Yêu cầu phản hồi ngắn gọn, rõ ràng:
       );
       return;
     }
+    const completeXpKey = `writing:studio:complete:${activePrompt.id}`;
     if (!completedNodes.includes('write-studio')) {
       completeNode('write-studio', 80);
+      addXp(25, `Hoàn thành bài viết ${activePrompt.unitLabel}`, completeXpKey, {
+        silent: true,
+      });
     } else {
-      addXp(25, `Hoàn thành bài viết ${activePrompt.unitLabel}`);
+      addXp(25, `Hoàn thành bài viết ${activePrompt.unitLabel}`, completeXpKey);
     }
   };
 
@@ -1193,7 +1200,9 @@ Yêu cầu phản hồi ngắn gọn, rõ ràng:
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {completedNodes.includes('write-studio')
-                  ? 'Lưu kết quả (+25 XP)'
+                  ? hasClaimedXp(`writing:studio:complete:${activePrompt.id}`)
+                    ? 'Lưu kết quả (Ôn lại • +0 XP)'
+                    : 'Lưu kết quả (+25 XP)'
                   : 'Hoàn thành Studio (+80 XP)'}
               </button>
             </div>

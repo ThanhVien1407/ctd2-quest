@@ -68,7 +68,9 @@ export function MistakeBankMode({
   const [typedInput, setTypedInput] = useState<string>('');
   const [hintChars, setHintChars] = useState<number>(1);
   const [quizFeedback, setQuizFeedback] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [lastXpAwarded, setLastXpAwarded] = useState<boolean>(false);
   const [fixedInSession, setFixedInSession] = useState(0);
+  const [sessionXpEarned, setSessionXpEarned] = useState(0);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -111,7 +113,9 @@ export function MistakeBankMode({
     setTypedInput('');
     setHintChars(1);
     setQuizFeedback('idle');
+    setLastXpAwarded(false);
     setFixedInSession(0);
+    setSessionXpEarned(0);
     setIsQuizActive(true);
   };
 
@@ -154,8 +158,14 @@ export function MistakeBankMode({
       if (isMatch) {
         setQuizFeedback('correct');
         setFixedInSession((c) => c + 1);
-        resolveMistake(currentQuizItem.id);
-        onMascotMood?.('celebrate', 'Tuyệt vời! Bạn vừa xóa thành công 1 lỗi sai (+15 XP)!');
+        const awarded = resolveMistake(currentQuizItem.id);
+        setLastXpAwarded(awarded);
+        if (awarded) {
+          setSessionXpEarned((x) => x + 15);
+          onMascotMood?.('celebrate', 'Tuyệt vời! Bạn vừa xóa thành công 1 lỗi sai (+15 XP)!');
+        } else {
+          onMascotMood?.('cheer', 'Chính xác! Đã xóa lỗi sai • Ôn lại • +0 XP');
+        }
         try {
           confetti({
             particleCount: 38,
@@ -167,6 +177,7 @@ export function MistakeBankMode({
           // Ignore confetti errors
         }
       } else {
+        setLastXpAwarded(false);
         setQuizFeedback('wrong');
         setMascot('encourage', 'Chưa chính xác! Xem đáp án chuẩn hoặc bấm Enter để sang câu tiếp!');
       }
@@ -192,6 +203,7 @@ export function MistakeBankMode({
       setTypedInput('');
       setHintChars(1);
       setQuizFeedback('idle');
+      setLastXpAwarded(false);
     },
     [quizQueue.length, quizIdx, fixedInSession, completeNode]
   );
@@ -295,7 +307,7 @@ export function MistakeBankMode({
               </span>
 
               <span className="rounded-lg bg-[#FFF7ED] border border-[#FDBA74] px-2 py-0.5 text-xs font-extrabold text-[#C2410C]">
-                Đã xóa: {fixedInSession} (+{fixedInSession * 15} XP)
+                Đã xóa: {fixedInSession} ({sessionXpEarned > 0 ? `+${sessionXpEarned} XP` : '+0 XP'})
               </span>
             </div>
 
@@ -482,7 +494,9 @@ export function MistakeBankMode({
                       <>
                         <Trophy className="h-4 w-4 text-emerald-600" />
                         <span className="text-emerald-800">
-                          Chính xác! Đã xóa lỗi sai (+15 XP)
+                          {lastXpAwarded
+                            ? 'Chính xác! Đã xóa lỗi sai (+15 XP)'
+                            : 'Chính xác! Đã xóa lỗi sai • Ôn lại • +0 XP'}
                         </span>
                       </>
                     ) : (

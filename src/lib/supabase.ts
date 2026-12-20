@@ -8,6 +8,7 @@ export interface UserProfile {
   weekly_xp: number;
   streak: number;
   best_duel_score: number;
+  claimed_xp_ids?: string[] | null;
   updated_at?: string;
 }
 

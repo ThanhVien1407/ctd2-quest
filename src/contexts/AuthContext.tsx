@@ -17,6 +17,47 @@ import {
 } from '../hooks/useAccessTracker';
 
 const BEST_DUEL_STORAGE_KEY = 'ctd2_best_duel_v1';
+const USER_CLAIMED_XP_PREFIX = 'ctd2_claimed_xp_v1:';
+
+function loadUserClaimedXpBackup(userId: string): string[] {
+  if (typeof window === 'undefined' || !userId) return [];
+  try {
+    const raw = window.localStorage.getItem(`${USER_CLAIMED_XP_PREFIX}${userId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string' && Boolean(id.trim()))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveUserClaimedXpBackup(userId: string, ids: string[]): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    window.localStorage.setItem(`${USER_CLAIMED_XP_PREFIX}${userId}`, JSON.stringify(ids));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function mergeUniqueIds(...lists: Array<string[] | null | undefined>): string[] {
+  const seen = new Set<string>();
+  const merged: string[] = [];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const raw of list) {
+      if (typeof raw !== 'string') continue;
+      const trimmed = raw.trim();
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        merged.push(trimmed);
+      }
+    }
+  }
+  return merged;
+}
 
 export interface AuthContextValue {
   user: User | null;
@@ -72,7 +113,7 @@ function extractUserIdentity(user: User): { fullName: string; avatarUrl: string 
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const { xp, streak, setMascot } = useApp();
+  const { xp, streak, claimedXpIds, setMascot } = useApp();
   const { hydrateProgress } = useAiTutorBridge();
 
   const [user, setUser] = useState<User | null>(null);
@@ -88,6 +129,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   localXpRef.current = xp;
   const localStreakRef = useRef(streak);
   localStreakRef.current = streak;
+  const localClaimedXpIdsRef = useRef<string[]>(claimedXpIds);
+  localClaimedXpIdsRef.current = claimedXpIds;
   const localBestDuelRef = useRef(bestDuelScore);
   localBestDuelRef.current = bestDuelScore;
 
@@ -97,6 +140,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const lastSyncedWeeklyXpRef = useRef<number>(0);
   const lastSyncedStreakRef = useRef<number>(1);
   const lastSyncedBestDuelRef = useRef<number>(0);
+  const lastSyncedClaimedIdsRef = useRef<Set<string>>(new Set());
+  const supportsClaimedXpColumnRef = useRef<boolean | null>(null);
 
   const openLoginModal = useCallback(() => {
     setIsLoginModalOpen(true);
@@ -134,12 +179,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const mergedStreak = Math.max(localStreakRef.current, cloudStreak);
         const mergedBestDuel = Math.max(localBestDuelRef.current, cloudBestDuel);
 
+        // Optional best-effort read of claimed_xp_ids (does not break if column is not created yet)
+        let cloudClaimedXpIds: string[] = [];
+        try {
+          const { data: claimedRow, error: claimedErr } = await supabase
+            .from('profiles')
+            .select('claimed_xp_ids')
+            .eq('id', signedInUser.id)
+            .maybeSingle();
+
+          if (!claimedErr) {
+            supportsClaimedXpColumnRef.current = true;
+            const rawClaimed = (claimedRow as { claimed_xp_ids?: unknown } | null)?.claimed_xp_ids;
+            if (Array.isArray(rawClaimed)) {
+              cloudClaimedXpIds = rawClaimed.filter(
+                (id): id is string => typeof id === 'string' && Boolean(id.trim())
+              );
+            }
+          } else {
+            supportsClaimedXpColumnRef.current = false;
+          }
+        } catch {
+          supportsClaimedXpColumnRef.current = false;
+        }
+
+        const backupClaimedIds = loadUserClaimedXpBackup(signedInUser.id);
+        const mergedClaimedIds = mergeUniqueIds(
+          localClaimedXpIdsRef.current,
+          backupClaimedIds,
+          cloudClaimedXpIds
+        );
+        saveUserClaimedXpBackup(signedInUser.id, mergedClaimedIds);
+
         const xpDelta = Math.max(0, mergedTotalXp - cloudTotalXp);
         const mergedWeeklyXp = cloudWeeklyXp + xpDelta;
 
-        // Hydrate local state upward if cloud has higher progress
-        if (mergedTotalXp > localXpRef.current || mergedStreak > localStreakRef.current) {
-          hydrateProgress(mergedTotalXp, mergedStreak);
+        // Hydrate local state upward if cloud has higher progress or additional claimed XP keys
+        const hasNewClaimedForLocal = mergedClaimedIds.length > localClaimedXpIdsRef.current.length;
+        if (
+          mergedTotalXp > localXpRef.current ||
+          mergedStreak > localStreakRef.current ||
+          hasNewClaimedForLocal
+        ) {
+          hydrateProgress(mergedTotalXp, mergedStreak, mergedClaimedIds);
         }
         if (mergedBestDuel > localBestDuelRef.current) {
           localBestDuelRef.current = mergedBestDuel;
@@ -153,6 +235,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lastSyncedWeeklyXpRef.current = mergedWeeklyXp;
         lastSyncedStreakRef.current = mergedStreak;
         lastSyncedBestDuelRef.current = mergedBestDuel;
+        lastSyncedClaimedIdsRef.current = new Set(cloudClaimedXpIds);
 
         const mergedProfile: UserProfile = {
           id: signedInUser.id,
@@ -165,7 +248,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           updated_at: new Date().toISOString(),
         };
 
-        setProfile(mergedProfile);
+        setProfile({
+          ...mergedProfile,
+          claimed_xp_ids: mergedClaimedIds,
+        });
 
         const { error: upsertErr } = await supabase
           .from('profiles')
@@ -173,6 +259,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (upsertErr) {
           console.warn('[AuthContext] profiles upsert error:', upsertErr.message);
+        } else if (
+          supportsClaimedXpColumnRef.current === true &&
+          mergedClaimedIds.some((id) => !lastSyncedClaimedIdsRef.current.has(id))
+        ) {
+          const { error: claimedUpsertErr } = await supabase
+            .from('profiles')
+            .update({ claimed_xp_ids: mergedClaimedIds })
+            .eq('id', signedInUser.id);
+          if (!claimedUpsertErr) {
+            lastSyncedClaimedIdsRef.current = new Set(mergedClaimedIds);
+          } else {
+            supportsClaimedXpColumnRef.current = false;
+          }
         }
       } catch (err) {
         console.warn('[AuthContext] cloud merge failed:', err);
@@ -255,16 +354,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      const mergedClaimedIds = mergeUniqueIds(
+        localClaimedXpIdsRef.current,
+        Array.from(lastSyncedClaimedIdsRef.current)
+      );
+      saveUserClaimedXpBackup(currentUser.id, mergedClaimedIds);
+      const hasNewClaimedKeys = mergedClaimedIds.some(
+        (id) => !lastSyncedClaimedIdsRef.current.has(id)
+      );
+
       const mergedTotalXp = Math.max(safeXp, lastSyncedTotalXpRef.current);
       const mergedStreak = Math.max(safeStreak, lastSyncedStreakRef.current);
       const mergedBestDuel = Math.max(candidateBestDuel, lastSyncedBestDuelRef.current);
 
-      // Nothing increased -> skip redundant write
-      if (
-        mergedTotalXp === lastSyncedTotalXpRef.current &&
-        mergedStreak === lastSyncedStreakRef.current &&
-        mergedBestDuel === lastSyncedBestDuelRef.current
-      ) {
+      const coreChanged =
+        mergedTotalXp !== lastSyncedTotalXpRef.current ||
+        mergedStreak !== lastSyncedStreakRef.current ||
+        mergedBestDuel !== lastSyncedBestDuelRef.current;
+
+      // Nothing increased -> skip redundant core write (still sync claimed_xp_ids if supported)
+      if (!coreChanged) {
+        if (supportsClaimedXpColumnRef.current === true && hasNewClaimedKeys) {
+          try {
+            const { error: claimedErr } = await supabase
+              .from('profiles')
+              .update({ claimed_xp_ids: mergedClaimedIds })
+              .eq('id', currentUser.id);
+            if (!claimedErr) {
+              lastSyncedClaimedIdsRef.current = new Set(mergedClaimedIds);
+            } else {
+              supportsClaimedXpColumnRef.current = false;
+            }
+          } catch {
+            supportsClaimedXpColumnRef.current = false;
+          }
+        }
         return;
       }
 
@@ -289,7 +413,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updated_at: new Date().toISOString(),
       };
 
-      setProfile(updatedProfile);
+      setProfile({
+        ...updatedProfile,
+        claimed_xp_ids: mergedClaimedIds,
+      });
 
       try {
         const { error } = await supabase
@@ -297,6 +424,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .upsert(updatedProfile, { onConflict: 'id' });
         if (error) {
           console.warn('[AuthContext] syncProgressToCloud upsert error:', error.message);
+        } else if (supportsClaimedXpColumnRef.current === true && hasNewClaimedKeys) {
+          const { error: claimedErr } = await supabase
+            .from('profiles')
+            .update({ claimed_xp_ids: mergedClaimedIds })
+            .eq('id', currentUser.id);
+          if (!claimedErr) {
+            lastSyncedClaimedIdsRef.current = new Set(mergedClaimedIds);
+          } else {
+            supportsClaimedXpColumnRef.current = false;
+          }
         }
       } catch (err) {
         console.warn('[AuthContext] syncProgressToCloud failed:', err);
@@ -305,13 +442,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // Auto-sync whenever AppContext xp or streak increases for a signed-in user
+  // Auto-sync whenever AppContext xp, streak, or claimedXpIds increases for a signed-in user
   useEffect(() => {
     if (!user || syncedUserIdRef.current !== user.id) return;
-    if (xp > lastSyncedTotalXpRef.current || streak > lastSyncedStreakRef.current) {
+    const hasNewClaimed = claimedXpIds.some((id) => !lastSyncedClaimedIdsRef.current.has(id));
+    if (
+      xp > lastSyncedTotalXpRef.current ||
+      streak > lastSyncedStreakRef.current ||
+      hasNewClaimed
+    ) {
       void syncProgressToCloud(xp, streak);
     }
-  }, [user, xp, streak, syncProgressToCloud]);
+  }, [user, xp, streak, claimedXpIds, syncProgressToCloud]);
 
   const signInWithGoogle = useCallback(async () => {
     if (!supabase) {
@@ -345,6 +487,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut();
       clearAccessSession(prevUserId);
       syncedUserIdRef.current = null;
+      lastSyncedClaimedIdsRef.current = new Set();
+      supportsClaimedXpColumnRef.current = null;
       activeUserRef.current = null;
       setUser(null);
       setProfile(null);

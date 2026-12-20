@@ -42,6 +42,7 @@ export function TypingRecallMode({
   const [input, setInput] = useState('');
   const [hintLevel, setHintLevel] = useState<0 | 1 | 2>(0);
   const [status, setStatus] = useState<'answering' | 'correct' | 'wrong'>('answering');
+  const [lastXpAwarded, setLastXpAwarded] = useState(0);
   const [streak, setStreak] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -52,6 +53,7 @@ export function TypingRecallMode({
     setInput('');
     setHintLevel(0);
     setStatus('answering');
+    setLastXpAwarded(0);
     setStreak(0);
     setCorrectCount(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,9 +112,14 @@ export function TypingRecallMode({
         setStreak(nextStreak);
         setCorrectCount(nextCorrect);
         const xpGain = hintLevel === 0 ? 8 : 5;
-        addXp(xpGain, `Gõ chuẩn "${currentItem.word}"`);
+        const awarded = addXp(
+          xpGain,
+          `Gõ chuẩn "${currentItem.word}"`,
+          `vocab:typing:${currentItem.id}`
+        );
+        setLastXpAwarded(awarded ? xpGain : 0);
 
-        if (nextStreak > 0 && nextStreak % 5 === 0) {
+        if (awarded && nextStreak > 0 && nextStreak % 5 === 0) {
           setMascot('celebrate', `Chuỗi ${nextStreak} từ gõ chuẩn liên tiếp!`);
           try {
             confetti({ particleCount: 40, spread: 55, origin: { y: 0.7 } });
@@ -124,6 +131,7 @@ export function TypingRecallMode({
           completeNode(activeUnitNodeId, currentItem.isCoreExamUnit ? 60 : 50);
         }
       } else {
+        setLastXpAwarded(0);
         setStatus('wrong');
         setStreak(0);
         recordMistake({
@@ -161,6 +169,7 @@ export function TypingRecallMode({
     setInput('');
     setHintLevel(0);
     setStatus('answering');
+    setLastXpAwarded(0);
   }, [deck.length]);
 
   const revealNextHint = useCallback(() => {
@@ -352,7 +361,11 @@ export function TypingRecallMode({
                   status === 'correct' ? 'text-emerald-900' : 'text-rose-900'
                 }`}
               >
-                {status === 'correct' ? 'Chính xác!' : 'Đáp án:'}
+                {status === 'correct'
+                  ? lastXpAwarded > 0
+                    ? `Chính xác! (+${lastXpAwarded} XP)`
+                    : 'Chính xác! (Ôn lại • +0 XP)'
+                  : 'Đáp án:'}
               </span>
               <span className="font-black text-indigo-700">{currentItem.word}</span>
               <span className="font-mono text-xs text-slate-600">{currentItem.ipa}</span>

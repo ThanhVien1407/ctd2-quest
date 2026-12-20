@@ -90,6 +90,7 @@ export function ContextQuizMode({
   const [draftOptIdx, setDraftOptIdx] = useState<number | null>(null);
   const [focusedOptionIndex, setFocusedOptionIndex] = useState<number | null>(null);
   const [isChecked, setIsChecked] = useState(false);
+  const [lastXpAwarded, setLastXpAwarded] = useState<boolean>(false);
   const [correctTotal, setCorrectTotal] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
 
@@ -102,6 +103,7 @@ export function ContextQuizMode({
       setDraftOptIdx(null);
       setFocusedOptionIndex(null);
       setIsChecked(false);
+      setLastXpAwarded(false);
       setCorrectTotal(0);
       setIsCompleted(false);
     },
@@ -145,11 +147,16 @@ export function ContextQuizMode({
       const isRight = optIdx === currentQ.correctIndex;
       if (isRight) {
         setCorrectTotal((c) => c + 1);
-        addXp(8, `Đúng câu ngữ cảnh Unit ${currentQ.unit}`);
-        if ((correctTotal + 1) % 4 === 0) {
+        const xpKey = currentQ.id.startsWith('dyn-wb-')
+          ? `vocab:context:wb:${(currentQ.targetWord || currentQ.correctAnswer).trim().toLowerCase()}`
+          : `vocab:context:${currentQ.id}`;
+        const awarded = addXp(8, `Đúng câu ngữ cảnh Unit ${currentQ.unit}`, xpKey);
+        setLastXpAwarded(awarded);
+        if (awarded && (correctTotal + 1) % 4 === 0) {
           setMascot('celebrate', 'Phản xạ ngữ cảnh học thuật quá đỉnh!');
         }
       } else {
+        setLastXpAwarded(false);
         const pickedText = currentQ.options[optIdx];
         recordMistake({
           stage: 'vocab',
@@ -176,7 +183,11 @@ export function ContextQuizMode({
         if (activeUnitNodeId) {
           completeNode(activeUnitNodeId, currentQ.isCoreExamUnit ? 60 : 50);
         } else {
-          addXp(25, 'Hoàn thành Trắc nghiệm Ngữ cảnh CTD2');
+          addXp(
+            25,
+            'Hoàn thành Trắc nghiệm Ngữ cảnh CTD2',
+            `vocab:context-complete:${deckResetKey}`
+          );
         }
         try {
           confetti({ particleCount: 70, spread: 68, origin: { y: 0.65 } });
@@ -190,7 +201,8 @@ export function ContextQuizMode({
     setDraftOptIdx(null);
     setFocusedOptionIndex(null);
     setIsChecked(false);
-  }, [activeUnitNodeId, addXp, completeNode, correctTotal, currentIdx, currentQ, quizList.length]);
+    setLastXpAwarded(false);
+  }, [activeUnitNodeId, addXp, completeNode, correctTotal, currentIdx, currentQ, deckResetKey, quizList.length]);
 
   useStudyShortcuts({
     enabled: baseQuestions.length > 0,
@@ -416,7 +428,9 @@ export function ContextQuizMode({
                   }`}
                 >
                   {draftOptIdx === currentQ.correctIndex
-                    ? '✓ Chính xác! +8 XP'
+                    ? lastXpAwarded
+                      ? '✓ Chính xác! +8 XP'
+                      : '✓ Chính xác! • Ôn lại • +0 XP'
                     : `✗ Đáp án: ${currentQ.correctAnswer}`}
                 </span>
 

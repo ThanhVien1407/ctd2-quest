@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { LISTENING_TRACKS } from '../../data/listeningData';
-import type { MascotMood, StageProps } from '../../types/app';
+import type { MascotMood, StageProps, XpClaimItem } from '../../types/app';
 import { BilingualTranscript } from './listening/BilingualTranscript';
 import { CustomAudioPlayer, type SegmentPlayRequest } from './listening/CustomAudioPlayer';
 import { DictationMode } from './listening/DictationMode';
@@ -36,7 +36,7 @@ function mapNodeToFilter(nodeId?: string): UnitFilter {
 export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }: StageProps) {
   const {
     completedNodes,
-    addXp,
+    claimXpItems,
     completeNode,
     recordMistake,
     setMascot,
@@ -91,8 +91,16 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
     setUnlockedTracks((prev) => ({ ...prev, [activeTrack.id]: true }));
   }, [activeTrack.id]);
 
-  const handleModeCompleted = (scorePct: number, earnedXp: number, label: string) => {
-    addXp(earnedXp, `${label} • Track ${activeTrack.trackNumber}`);
+  const handleModeCompleted = (
+    scorePct: number,
+    claimItems: XpClaimItem[],
+    label: string
+  ): number => {
+    const earnedXp = claimXpItems(
+      claimItems,
+      `${label} • Track ${activeTrack.trackNumber}`,
+      { silentDuplicate: true }
+    );
 
     const targetNode = filter === 'lms' ? 'listen-lms' : activeTrack.nodeId;
     if (scorePct >= 50) {
@@ -102,17 +110,57 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
       }
     }
 
+    const xpTag =
+      claimItems.length === 0
+        ? '+0 XP'
+        : earnedXp > 0
+        ? `+${earnedXp} XP`
+        : 'Ôn lại • +0 XP';
+
     if (scorePct >= 80) {
       notifyMascot(
         'celebrate',
-        `Tuyệt đỉnh! Đạt ${scorePct}% bài nghe Track ${activeTrack.trackNumber} (+${earnedXp} XP).`
+        `Tuyệt đỉnh! Đạt ${scorePct}% bài nghe Track ${activeTrack.trackNumber} (${xpTag}).`
       );
     } else {
       notifyMascot(
         'encourage',
-        `Bạn đạt ${scorePct}% (+${earnedXp} XP). Đối chiếu ngay Transcript song ngữ bên dưới nhé!`
+        `Bạn đạt ${scorePct}% (${xpTag}). Đối chiếu ngay Transcript song ngữ bên dưới nhé!`
       );
     }
+    return earnedXp;
+  };
+
+  const handleClaimDictationSentence = useCallback(
+    (sentenceId: string, accuracy: number): number => {
+      if (accuracy < 50) return 0;
+      const amount = Math.max(5, Math.round(accuracy * 0.1));
+      return claimXpItems(
+        [
+          {
+            xpKey: `listening:${activeTrack.unit}:${activeTrack.id}:dictation:${sentenceId}`,
+            amount,
+          },
+        ],
+        `Chép chính tả • Track ${activeTrack.trackNumber}`,
+        { silentDuplicate: true }
+      );
+    },
+    [activeTrack.id, activeTrack.trackNumber, activeTrack.unit, claimXpItems]
+  );
+
+  const handleDictationCompleted = (avgAccuracy: number) => {
+    const targetNode = filter === 'lms' ? 'listen-lms' : activeTrack.nodeId;
+    if (avgAccuracy >= 50) {
+      completeNode(targetNode, 60);
+      if (filter === 'lms') {
+        completeNode(activeTrack.nodeId, 40);
+      }
+    }
+    notifyMascot(
+      avgAccuracy >= 80 ? 'celebrate' : 'cheer',
+      `Hoàn thành chép chính tả Track ${activeTrack.trackNumber} (TB ${avgAccuracy}%). Đã mở khóa Transcript!`
+    );
   };
 
   const handlePlaySegment = useCallback((startSec: number, endSec?: number) => {
@@ -343,6 +391,7 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
             {practiceMode === 'notes' && (
               <NoteCompletionMode
                 unit={activeTrack.unit}
+                trackId={activeTrack.id}
                 exercises={activeTrack.noteExercises}
                 preferExtraFirst={filter === 'lms'}
                 onReplayTrackAudio={handleReplayTrackAudio}
@@ -357,7 +406,9 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
                     explanation: m.explanation,
                   })
                 }
-                onCompleteExercise={(pct, xp) => handleModeCompleted(pct, xp, 'Note Completion')}
+                onCompleteExercise={(pct, claimItems) =>
+                  handleModeCompleted(pct, claimItems, 'Note Completion')
+                }
                 onUnlockTranscript={unlockCurrentTranscript}
                 onAskAi={openAiTutorWithPrompt}
               />
@@ -367,9 +418,8 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
               <DictationMode
                 sentences={activeTrack.dictationSentences}
                 onPlaySegment={(start, end) => handlePlaySegment(start, end)}
-                onCompleteDictation={(avgAcc, xp) =>
-                  handleModeCompleted(avgAcc, xp, 'Nghe chép chính tả')
-                }
+                onClaimSentenceXp={handleClaimDictationSentence}
+                onCompleteDictation={(avgAcc) => handleDictationCompleted(avgAcc)}
                 onUnlockTranscript={unlockCurrentTranscript}
               />
             )}
@@ -377,6 +427,7 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
             {practiceMode === 'mcq' && (
               <MultipleChoiceMode
                 unit={activeTrack.unit}
+                trackId={activeTrack.id}
                 mcqs={activeTrack.mcqs}
                 onReplayTrackAudio={handleReplayTrackAudio}
                 onRecordMistake={(m) =>
@@ -391,7 +442,9 @@ export function ListeningStage({ initialNodeId, onBackToRoadmap, onMascotMood }:
                     explanation: m.explanation,
                   })
                 }
-                onCompleteMcq={(pct, xp) => handleModeCompleted(pct, xp, 'Listening MCQ')}
+                onCompleteMcq={(pct, claimItems) =>
+                  handleModeCompleted(pct, claimItems, 'Listening MCQ')
+                }
                 onUnlockTranscript={unlockCurrentTranscript}
                 onAskAi={openAiTutorWithPrompt}
               />

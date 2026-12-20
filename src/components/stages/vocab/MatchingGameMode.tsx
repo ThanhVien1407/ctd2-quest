@@ -43,7 +43,7 @@ export function MatchingGameMode({
   filterKey,
   onProgressChange,
 }: MatchingGameModeProps) {
-  const { addXp, completeNode, setMascot } = useApp();
+  const { claimXpItems, completeNode, setMascot } = useApp();
 
   const [pairTarget, setPairTarget] = useState<6 | 8>(6);
   const [tiles, setTiles] = useState<MatchTile[]>([]);
@@ -55,6 +55,7 @@ export function MatchingGameMode({
   const [elapsedMs, setElapsedMs] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
+  const [lastRoundXp, setLastRoundXp] = useState<number | null>(null);
   const [bestTimes, setBestTimes] = useState<Record<string, number>>(() => loadBestTimes());
 
   const startTimeRef = useRef<number>(0);
@@ -112,6 +113,7 @@ export function MatchingGameMode({
       setMaxCombo(0);
       setElapsedMs(0);
       setIsFinished(false);
+      setLastRoundXp(null);
       startTimeRef.current = performance.now();
       setIsRunning(true);
     },
@@ -182,13 +184,20 @@ export function MatchingGameMode({
         setIsRunning(false);
         setIsFinished(true);
 
-        const xpReward = (pairTarget === 8 ? 35 : 25) + Math.min(15, nextMaxCombo * 2);
-        addXp(xpReward, `Ghép xong ${totalPairs} cặp trong ${(finalMs / 1000).toFixed(1)}s!`);
+        const earnedXp = claimXpItems(
+          nextMatched.map((pairId) => ({
+            xpKey: `vocab:match:${pairId}`,
+            amount: 5,
+          })),
+          `Ghép xong ${totalPairs} cặp trong ${(finalMs / 1000).toFixed(1)}s!`
+        );
+        setLastRoundXp(earnedXp);
 
         if (activeUnitNodeId) {
           completeNode(activeUnitNodeId, 60);
         }
 
+        const xpTag = earnedXp > 0 ? `+${earnedXp} XP` : 'Ôn lại • +0 XP';
         if (!currentBestMs || finalMs < currentBestMs) {
           const updatedBest = { ...bestTimes, [recordKey]: finalMs };
           setBestTimes(updatedBest);
@@ -197,9 +206,9 @@ export function MatchingGameMode({
           } catch {
             // Ignore storage errors
           }
-          setMascot('party', `Kỷ lục mới ${(finalMs / 1000).toFixed(1)}s! +${xpReward} XP`);
+          setMascot('party', `Kỷ lục mới ${(finalMs / 1000).toFixed(1)}s! ${xpTag}`);
         } else {
-          setMascot('celebrate', `Hoàn thành ghép cặp! Combo x${nextMaxCombo}!`);
+          setMascot('celebrate', `Hoàn thành ghép cặp! Combo x${nextMaxCombo} • ${xpTag}`);
         }
 
         try {
@@ -261,7 +270,12 @@ export function MatchingGameMode({
           {isFinished && (
             <span className="inline-flex items-center gap-1 font-extrabold text-emerald-700">
               <Zap className="h-3.5 w-3.5 fill-emerald-500" />
-              Xong! Combo đỉnh x{maxCombo}
+              Xong! Combo x{maxCombo}
+              {lastRoundXp !== null && (
+                <span className="ml-1 rounded-md bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px]">
+                  {lastRoundXp > 0 ? `+${lastRoundXp} XP` : 'Ôn lại • +0 XP'}
+                </span>
+              )}
             </span>
           )}
         </div>

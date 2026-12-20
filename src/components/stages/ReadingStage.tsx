@@ -18,7 +18,7 @@ import {
   type ReadingPassage,
   type TfngValue,
 } from '../../data/readingData';
-import type { MascotMood, StageProps } from '../../types/app';
+import type { MascotMood, StageProps, XpClaimItem } from '../../types/app';
 import { PassageReaderPane, type EvidenceTarget } from './reading/PassageReaderPane';
 import {
   createEmptyAttemptState,
@@ -48,7 +48,7 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
   const {
     completedNodes,
     savedWords,
-    addXp,
+    claimXpItems,
     completeNode,
     saveWord,
     recordMistake,
@@ -208,6 +208,7 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
     (mode: ReadingModeId) => {
       let correct = 0;
       let total = 0;
+      const claimItems: XpClaimItem[] = [];
 
       if (mode === 'mcq') {
         total = activePassage.mcqQuestions.length;
@@ -215,6 +216,10 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
           const picked = currentAttempt.mcqAnswers[q.id];
           if (picked === q.correctIndex) {
             correct += 1;
+            claimItems.push({
+              xpKey: `reading:${activePassage.unit}:${activePassage.id}:mcq:${q.id}`,
+              amount: 5,
+            });
           } else {
             recordMistake({
               stage: 'reading',
@@ -237,6 +242,10 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
           const userVal = (currentAttempt.summaryAnswers[b.blankId] || '').trim();
           if (isBlankAnswerCorrect(userVal, b)) {
             correct += 1;
+            claimItems.push({
+              xpKey: `reading:${activePassage.unit}:${activePassage.id}:summary:${b.blankId}`,
+              amount: 5,
+            });
           } else {
             recordMistake({
               stage: 'reading',
@@ -255,6 +264,10 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
           const picked = currentAttempt.tfngAnswers[q.id];
           if (picked === q.answer) {
             correct += 1;
+            claimItems.push({
+              xpKey: `reading:${activePassage.unit}:${activePassage.id}:tfng:${q.id}`,
+              amount: 5,
+            });
           } else {
             recordMistake({
               stage: 'reading',
@@ -274,6 +287,10 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
           const picked = currentAttempt.vocabAnswers[q.id];
           if (picked === q.correctIndex) {
             correct += 1;
+            claimItems.push({
+              xpKey: `reading:${activePassage.unit}:${activePassage.id}:vocab:${q.id}`,
+              amount: 5,
+            });
           } else {
             recordMistake({
               stage: 'reading',
@@ -292,16 +309,21 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
         }
       }
 
+      const ratio = total > 0 ? correct / total : 0;
+      const modeName = READING_MODE_META[mode].shortLabel;
+      const earnedXp = claimXpItems(claimItems, `${modeName} (${correct}/${total})`, {
+        silentDuplicate: true,
+      });
+
       updateCurrentAttempt((prev) => ({
         ...prev,
         submittedModes: {
           ...prev.submittedModes,
-          [mode]: { correct, total },
+          [mode]: { correct, total, xpEarned: earnedXp },
         },
       }));
 
-      const ratio = total > 0 ? correct / total : 0;
-      const modeName = READING_MODE_META[mode].shortLabel;
+      const xpTag = earnedXp > 0 ? `+${earnedXp} XP` : 'Ôn lại • +0 XP';
 
       if (
         activePassage.isCoreRoadmapNode &&
@@ -314,16 +336,14 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
           `Đạt ${correct}/${total} (${modeName}) • Mở khóa sao vàng ${activePassage.code}!`
         );
       } else if (ratio >= 0.8) {
-        addXp(Math.max(15, correct * 5), `${modeName} (${correct}/${total})`);
         notifyMascot(
           'celebrate',
-          `Xuất sắc! ${correct}/${total} câu đúng ở ${modeName}!`
+          `Xuất sắc! ${correct}/${total} câu đúng ở ${modeName} (${xpTag})!`
         );
       } else if (correct > 0) {
-        addXp(correct * 5);
         notifyMascot(
           ratio >= 0.5 ? 'cheer' : 'encourage',
-          `Đúng ${correct}/${total} câu! Nhấn "Đoạn [A-F]" để soi dẫn chứng những câu sai nhé!`
+          `Đúng ${correct}/${total} câu (${xpTag})! Nhấn "Đoạn [A-F]" để soi dẫn chứng những câu sai nhé!`
         );
       } else {
         notifyMascot(
@@ -334,7 +354,7 @@ export function ReadingStage({ initialNodeId, onBackToRoadmap, onMascotMood }: S
     },
     [
       activePassage,
-      addXp,
+      claimXpItems,
       completeNode,
       completedNodes,
       currentAttempt,

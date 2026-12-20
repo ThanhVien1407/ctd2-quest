@@ -563,7 +563,10 @@ export function LeaderboardStage({ onBackToRoadmap, onNavigateDuel }: Leaderboar
             <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5">
               {RANK_TIERS.map((tier) => {
                 const isMyTier = myRankProgress.current.id === tier.id;
-                const rangeLabel = tier.maxXp ? `${tier.minXp}–${tier.maxXp} XP` : `${tier.minXp}+ XP`;
+                const rangeLabel =
+                  tier.maxXp !== null
+                    ? `${formatMetric(tier.minXp)} – ${formatMetric(tier.maxXp)} XP`
+                    : `${formatMetric(tier.minXp)}+ XP`;
                 return (
                   <div
                     key={tier.id}

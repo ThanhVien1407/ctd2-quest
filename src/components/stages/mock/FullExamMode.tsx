@@ -33,7 +33,7 @@ import {
   type MockTestDefinition,
 } from '../../../data/mockTests';
 import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
-import type { MascotMood } from '../../../types/app';
+import type { MascotMood, XpClaimItem } from '../../../types/app';
 import { MockAudioPlayer } from './MockAudioPlayer';
 import { MockQuestionCard } from './MockQuestionCard';
 import { WritingRubricSelfGrader } from './WritingRubricSelfGrader';
@@ -86,7 +86,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
     recordMockAttempt,
     recordMistake,
     completeNode,
-    addXp,
+    claimXpItems,
     openAiTutorWithPrompt,
   } = useApp();
 
@@ -342,13 +342,33 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
       partBreakdown: summary.partBreakdown,
     });
 
+    // Claim XP strictly once per unique correct question (shared keys with PartPracticeMode)
+    const claimItems: XpClaimItem[] = [];
+    Object.values(summary.byQuestionId).forEach((res) => {
+      if (res.isFullyCorrect) {
+        claimItems.push({
+          xpKey: `mock:${activeTest.id}:${res.questionId}`,
+          amount: 5,
+        });
+      }
+    });
+    if (summary.objectiveScore70 >= 25) {
+      claimItems.push({
+        xpKey: `mock:${activeTest.id}:full-complete`,
+        amount: 50,
+      });
+    }
+
     completeNode('mock-full', 120);
-    addXp(50, `Hoàn thành thi thử ${activeTest.code}`);
+    const earnedXp = claimXpItems(claimItems, `Hoàn thành thi thử ${activeTest.code}`, {
+      silentDuplicate: true,
+    });
+    const xpTag = earnedXp > 0 ? `+${earnedXp} XP` : 'Ôn lại • +0 XP';
 
     if (total100 >= 75 || summary.objectiveScore70 >= 52) {
       onMascotMood?.(
         'party',
-        `Xuất sắc! Điểm trắc nghiệm ${summary.objectiveScore70}/70 • Tổng ước tính ${total100}/100!`
+        `Xuất sắc! Điểm trắc nghiệm ${summary.objectiveScore70}/70 • Tổng ước tính ${total100}/100 (${xpTag})!`
       );
       try {
         confetti({
@@ -363,7 +383,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
     } else {
       onMascotMood?.(
         'encourage',
-        `Đã chấm xong ${summary.objectiveScore70}/70đ L-V-R! Hãy tự chấm Writing & ôn lại ${summary.allMistakes.length} câu sai nhé!`
+        `Đã chấm xong ${summary.objectiveScore70}/70đ L-V-R (${xpTag})! Hãy tự chấm Writing & ôn lại ${summary.allMistakes.length} câu sai nhé!`
       );
     }
 
@@ -375,7 +395,7 @@ export function FullExamMode({ onJumpToMistakes, onMascotMood }: FullExamModePro
     recordMistake,
     recordMockAttempt,
     completeNode,
-    addXp,
+    claimXpItems,
     onMascotMood,
   ]);
 

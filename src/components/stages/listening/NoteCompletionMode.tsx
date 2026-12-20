@@ -11,10 +11,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
+import type { XpClaimItem } from '../../../types/app';
 import type { NoteBlankItem, NoteCompletionExercise } from './types';
 
 interface NoteCompletionModeProps {
   unit: 2 | 4 | 6;
+  trackId: string;
   exercises: NoteCompletionExercise[];
   preferExtraFirst?: boolean;
   onReplayTrackAudio: () => void;
@@ -26,7 +28,7 @@ interface NoteCompletionModeProps {
     correctAnswer: string;
     explanation: string;
   }) => void;
-  onCompleteExercise: (scorePct: number, earnedXp: number) => void;
+  onCompleteExercise: (scorePct: number, claimItems: XpClaimItem[]) => number;
   onUnlockTranscript: () => void;
   onAskAi: (prompt: string, contextText?: string) => void;
 }
@@ -73,6 +75,7 @@ function collectAllBlanks(exercise: NoteCompletionExercise): NoteBlankItem[] {
 
 export function NoteCompletionMode({
   unit,
+  trackId,
   exercises,
   preferExtraFirst = false,
   onReplayTrackAudio,
@@ -87,6 +90,7 @@ export function NoteCompletionMode({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [focusedBlankId, setFocusedBlankId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [lastEarnedXp, setLastEarnedXp] = useState<number | null>(null);
   const [isSpeakingTts, setIsSpeakingTts] = useState(false);
   const [ttsRate, setTtsRate] = useState<number>(0.95);
   const [showMiniTranscript, setShowMiniTranscript] = useState(false);
@@ -116,6 +120,7 @@ export function NoteCompletionMode({
   useEffect(() => {
     setAnswers({});
     setSubmitted(false);
+    setLastEarnedXp(null);
     setShowMiniTranscript(false);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -160,11 +165,16 @@ export function NoteCompletionMode({
     setSubmitted(true);
 
     let correctCount = 0;
+    const claimItems: XpClaimItem[] = [];
     for (const b of allBlanks) {
       const userVal = answers[b.id] || '';
       const ok = isBlankCorrect(userVal, b, exercise.maxWords);
       if (ok) {
         correctCount++;
+        claimItems.push({
+          xpKey: `listening:${unit}:${trackId}:note:${exercise.id}:${b.id}`,
+          amount: 6,
+        });
       } else {
         const afterFormatted = b.afterText
           ? /^[.,;:!?)]/.test(b.afterText)
@@ -184,8 +194,8 @@ export function NoteCompletionMode({
     }
 
     const pct = allBlanks.length > 0 ? Math.round((correctCount / allBlanks.length) * 100) : 100;
-    const xp = Math.max(15, correctCount * 6);
-    onCompleteExercise(pct, xp);
+    const earned = onCompleteExercise(pct, claimItems);
+    setLastEarnedXp(earned);
     if (exercise.ttsLectureScript) {
       setShowMiniTranscript(true);
     }
@@ -198,12 +208,14 @@ export function NoteCompletionMode({
     onRecordMistake,
     onUnlockTranscript,
     submitted,
+    trackId,
     unit,
   ]);
 
   const handleReset = useCallback(() => {
     setAnswers({});
     setSubmitted(false);
+    setLastEarnedXp(null);
     setShowMiniTranscript(false);
     focusFirstBlank(allBlanks);
   }, [allBlanks, focusFirstBlank]);
@@ -578,6 +590,11 @@ export function NoteCompletionMode({
                 Kết quả: {correctCount}/{allBlanks.length} đúng (
                 {Math.round((correctCount / Math.max(1, allBlanks.length)) * 100)}%)
               </span>
+              {lastEarnedXp !== null && correctCount > 0 && (
+                <span className="rounded-md bg-white/80 border border-emerald-200 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                  {lastEarnedXp > 0 ? `+${lastEarnedXp} XP` : 'Ôn lại • +0 XP'}
+                </span>
+              )}
             </div>
             {exercise.bilingualMiniTranscript && (
               <button

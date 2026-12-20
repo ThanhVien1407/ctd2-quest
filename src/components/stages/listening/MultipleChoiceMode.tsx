@@ -8,10 +8,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ShortcutHintBar, useStudyShortcuts } from '../../../hooks/useStudyShortcuts';
+import type { XpClaimItem } from '../../../types/app';
 import type { ListeningMcq } from './types';
 
 interface MultipleChoiceModeProps {
   unit: 2 | 4 | 6;
+  trackId: string;
   mcqs: ListeningMcq[];
   onReplayTrackAudio: () => void;
   onRecordMistake: (payload: {
@@ -23,13 +25,14 @@ interface MultipleChoiceModeProps {
     correctAnswer: string;
     explanation: string;
   }) => void;
-  onCompleteMcq: (scorePct: number, earnedXp: number) => void;
+  onCompleteMcq: (scorePct: number, claimItems: XpClaimItem[]) => number;
   onUnlockTranscript: () => void;
   onAskAi: (prompt: string, contextText?: string) => void;
 }
 
 export function MultipleChoiceMode({
   unit,
+  trackId,
   mcqs,
   onReplayTrackAudio,
   onRecordMistake,
@@ -41,6 +44,7 @@ export function MultipleChoiceMode({
   const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
   const [focusedOptionIndex, setFocusedOptionIndex] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [lastEarnedXp, setLastEarnedXp] = useState<number | null>(null);
 
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -49,6 +53,7 @@ export function MultipleChoiceMode({
     setActiveQuestionIdx(0);
     setFocusedOptionIndex(null);
     setSubmitted(false);
+    setLastEarnedXp(null);
   }, [mcqs]);
 
   useEffect(() => {
@@ -77,11 +82,16 @@ export function MultipleChoiceMode({
     setSubmitted(true);
 
     let correctCount = 0;
+    const claimItems: XpClaimItem[] = [];
     for (const q of mcqs) {
       const userIdx = selected[q.id];
       const isOk = userIdx === q.correctIndex;
       if (isOk) {
         correctCount++;
+        claimItems.push({
+          xpKey: `listening:${unit}:${trackId}:mcq:${q.id}`,
+          amount: 8,
+        });
       } else {
         const userOpt =
           typeof userIdx === 'number' && q.options[userIdx]
@@ -101,15 +111,17 @@ export function MultipleChoiceMode({
     }
 
     const pct = mcqs.length > 0 ? Math.round((correctCount / mcqs.length) * 100) : 100;
-    onCompleteMcq(pct, Math.max(15, correctCount * 8));
+    const earned = onCompleteMcq(pct, claimItems);
+    setLastEarnedXp(earned);
     onUnlockTranscript();
-  }, [mcqs, onCompleteMcq, onRecordMistake, onUnlockTranscript, selected, submitted, unit]);
+  }, [mcqs, onCompleteMcq, onRecordMistake, onUnlockTranscript, selected, submitted, trackId, unit]);
 
   const handleReset = useCallback(() => {
     setSelected({});
     setActiveQuestionIdx(0);
     setFocusedOptionIndex(null);
     setSubmitted(false);
+    setLastEarnedXp(null);
     scrollToQuestion(0);
   }, [scrollToQuestion]);
 
@@ -388,6 +400,11 @@ export function MultipleChoiceMode({
               Đúng {correctCount}/{mcqs.length} câu (
               {Math.round((correctCount / Math.max(1, mcqs.length)) * 100)}%)
             </span>
+            {lastEarnedXp !== null && correctCount > 0 && (
+              <span className="rounded-md bg-white/80 border border-emerald-200 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                {lastEarnedXp > 0 ? `+${lastEarnedXp} XP` : 'Ôn lại • +0 XP'}
+              </span>
+            )}
           </div>
         ) : (
           <span className="text-xs font-semibold text-slate-500">

@@ -17,7 +17,8 @@ import type { DictationSentence } from './types';
 interface DictationModeProps {
   sentences: DictationSentence[];
   onPlaySegment: (startSec: number, endSec: number) => void;
-  onCompleteDictation: (avgAccuracy: number, earnedXp: number) => void;
+  onClaimSentenceXp: (sentenceId: string, accuracy: number) => number;
+  onCompleteDictation: (avgAccuracy: number) => void;
   onUnlockTranscript: () => void;
 }
 
@@ -96,12 +97,14 @@ function computeWordDiff(targetText: string, userText: string): {
 export function DictationMode({
   sentences,
   onPlaySegment,
+  onClaimSentenceXp,
   onCompleteDictation,
   onUnlockTranscript,
 }: DictationModeProps) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
+  const [xpBySentenceId, setXpBySentenceId] = useState<Record<string, number>>({});
   const [useTtsFallback, setUseTtsFallback] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
@@ -111,6 +114,7 @@ export function DictationMode({
     setCurrentIdx(0);
     setInputs({});
     setCheckedIds({});
+    setXpBySentenceId({});
     setShowHint(false);
   }, [sentences]);
 
@@ -162,6 +166,14 @@ export function DictationMode({
     const nextChecked = { ...checkedIds, [current.id]: true };
     setCheckedIds(nextChecked);
 
+    const currAcc = computeWordDiff(current.textEn, inputs[current.id] || '').accuracy;
+    if (currAcc >= 50) {
+      const earned = onClaimSentenceXp(current.id, currAcc);
+      setXpBySentenceId((prev) => ({ ...prev, [current.id]: earned }));
+    } else {
+      setXpBySentenceId((prev) => ({ ...prev, [current.id]: 0 }));
+    }
+
     if (Object.keys(nextChecked).length === sentences.length) {
       const allAcc = sentences.map(
         (s) => computeWordDiff(s.textEn, inputs[s.id] || '').accuracy
@@ -169,10 +181,10 @@ export function DictationMode({
       const totalAvg = Math.round(
         allAcc.reduce((a, b) => a + b, 0) / Math.max(1, allAcc.length)
       );
-      onCompleteDictation(totalAvg, Math.max(20, Math.round(totalAvg * 0.4)));
+      onCompleteDictation(totalAvg);
       onUnlockTranscript();
     }
-  }, [checkedIds, current, inputs, onCompleteDictation, onUnlockTranscript, sentences]);
+  }, [checkedIds, current, inputs, onClaimSentenceXp, onCompleteDictation, onUnlockTranscript, sentences]);
 
   const handleAdvanceNext = useCallback(() => {
     if (currentIdx < sentences.length - 1) {
@@ -390,6 +402,13 @@ export function DictationMode({
                 <Sparkles className="w-3.5 h-3.5" />
                 Độ chính xác: {currentResult.accuracy}%
               </span>
+              {currentResult.accuracy >= 50 && (
+                <span className="inline-flex items-center rounded-md bg-white border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                  {(xpBySentenceId[current.id] ?? 0) > 0
+                    ? `+${xpBySentenceId[current.id]} XP`
+                    : 'Ôn lại • +0 XP'}
+                </span>
+              )}
 
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                 <span className="inline-flex items-center gap-1 text-emerald-700">

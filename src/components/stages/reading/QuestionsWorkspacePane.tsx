@@ -32,7 +32,9 @@ export interface PassageAttemptState {
   summaryAnswers: Record<string, string>;
   tfngAnswers: Record<string, TfngValue>;
   vocabAnswers: Record<string, number>;
-  submittedModes: Partial<Record<ReadingModeId, { correct: number; total: number }>>;
+  submittedModes: Partial<
+    Record<ReadingModeId, { correct: number; total: number; xpEarned?: number }>
+  >;
 }
 
 export function createEmptyAttemptState(): PassageAttemptState {
@@ -1364,6 +1366,13 @@ export function QuestionsWorkspacePane({
                   )}
                   %)
                 </span>
+                {typeof submittedScore.xpEarned === 'number' && submittedScore.correct > 0 && (
+                  <span className="rounded-md bg-white/80 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                    {submittedScore.xpEarned > 0
+                      ? `+${submittedScore.xpEarned} XP`
+                      : 'Ôn lại • +0 XP'}
+                  </span>
+                )}
               </span>
             ) : (
               <div className="text-xs font-bold text-slate-700">

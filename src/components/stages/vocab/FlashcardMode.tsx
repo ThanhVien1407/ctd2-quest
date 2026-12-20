@@ -51,6 +51,7 @@ export function FlashcardMode({
     savedWords,
     saveWord,
     removeSavedWord,
+    hasClaimedXp,
     addXp,
     completeNode,
     setMascot,
@@ -176,6 +177,10 @@ export function FlashcardMode({
     [items, masteryMap]
   );
 
+  const isCurrentCardXpClaimed = currentCard
+    ? hasClaimedXp(`vocab:flashcard:${currentCard.id}`)
+    : false;
+
   const isSaved = useMemo(() => {
     if (!currentCard) return false;
     const lower = currentCard.word.toLowerCase();
@@ -189,11 +194,11 @@ export function FlashcardMode({
       setMasteryMap(nextMap);
 
       if (status === 'mastered' && !wasMastered) {
-        addXp(5, `Thuộc từ "${card.word}"`);
+        const awarded = addXp(5, `Thuộc từ "${card.word}"`, `vocab:flashcard:${card.id}`);
         const newMasteredCount = items.filter((it) => nextMap[it.id] === 'mastered').length;
         if (activeUnitNodeId && newMasteredCount >= Math.min(10, Math.ceil(items.length * 0.5))) {
           completeNode(activeUnitNodeId, card.isCoreExamUnit ? 60 : 50);
-        } else if (newMasteredCount % 10 === 0) {
+        } else if (awarded && newMasteredCount % 10 === 0) {
           setMascot('celebrate', `Tuyệt vời! Đã thuộc ${newMasteredCount} thuật ngữ!`);
           try {
             confetti({ particleCount: 36, spread: 55, origin: { y: 0.7 } });
@@ -201,6 +206,8 @@ export function FlashcardMode({
             // Ignore confetti errors
           }
         }
+      } else if (status === 'mastered' && wasMastered) {
+        setMascot('cheer', `Ôn lại "${card.word}" • +0 XP`);
       } else if (status === 'review') {
         setMascot('encourage', `Đã đánh dấu "${card.word}" cần ôn lại!`);
       }
@@ -412,7 +419,7 @@ export function FlashcardMode({
                 style={{ opacity: rightBadgeOpacity }}
                 className="pointer-events-none absolute top-3.5 right-4 z-30 rounded-xl border-2 border-emerald-500 bg-emerald-500 px-3 py-1 text-xs font-black tracking-wide text-white shadow-md"
               >
-                ĐÃ THUỘC +5 XP ✓
+                {isCurrentCardXpClaimed ? 'ÔN LẠI • +0 XP ✓' : 'ĐÃ THUỘC +5 XP ✓'}
               </motion.div>
               <motion.div
                 style={{ opacity: leftBadgeOpacity }}
@@ -675,8 +682,14 @@ export function FlashcardMode({
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 <span className="sm:hidden">Thuộc</span>
                 <span className="hidden sm:inline">Đã thuộc →</span>
-                <span className="hidden rounded bg-[#FB923C] px-1.5 py-0.2 text-[10px] font-black text-white sm:inline">
-                  +5 XP
+                <span
+                  className={`hidden rounded px-1.5 py-0.2 text-[10px] font-black sm:inline ${
+                    isCurrentCardXpClaimed
+                      ? 'bg-emerald-800/70 text-emerald-100'
+                      : 'bg-[#FB923C] text-white'
+                  }`}
+                >
+                  {isCurrentCardXpClaimed ? 'Ôn lại • +0 XP' : '+5 XP'}
                 </span>
               </button>
             </div>

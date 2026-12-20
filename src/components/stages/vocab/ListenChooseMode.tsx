@@ -37,6 +37,7 @@ export function ListenChooseMode({
   const [draftIdx, setDraftIdx] = useState<number | null>(null);
   const [focusedOptionIndex, setFocusedOptionIndex] = useState<number | null>(null);
   const [isChecked, setIsChecked] = useState(false);
+  const [lastXpAwarded, setLastXpAwarded] = useState(false);
   const [hideEnglishSpelling, setHideEnglishSpelling] = useState(false);
   const [streak, setStreak] = useState(0);
   const [score, setScore] = useState(0);
@@ -111,9 +112,14 @@ export function ListenChooseMode({
         const nextScore = score + 1;
         setStreak(nextStreak);
         setScore(nextScore);
-        addXp(6, `Nghe đúng "${currentTarget.word}"`);
+        const awarded = addXp(
+          6,
+          `Nghe đúng "${currentTarget.word}"`,
+          `vocab:listen:${currentTarget.id}`
+        );
+        setLastXpAwarded(awarded);
 
-        if (nextStreak > 0 && nextStreak % 5 === 0) {
+        if (awarded && nextStreak > 0 && nextStreak % 5 === 0) {
           setMascot('celebrate', `Đôi tai vàng! Nghe chuẩn ${nextStreak} từ liên tiếp!`);
           try {
             confetti({ particleCount: 38, spread: 58, origin: { y: 0.7 } });
@@ -125,6 +131,7 @@ export function ListenChooseMode({
           completeNode(activeUnitNodeId, currentTarget.isCoreExamUnit ? 60 : 50);
         }
       } else {
+        setLastXpAwarded(false);
         setStreak(0);
         speakEnglish(currentTarget.word, 'en-US', 0.85);
         recordMistake({
@@ -161,6 +168,7 @@ export function ListenChooseMode({
     setDraftIdx(null);
     setFocusedOptionIndex(null);
     setIsChecked(false);
+    setLastXpAwarded(false);
     setIndex((prev) => (prev + 1) % deck.length);
   }, [deck.length]);
 
@@ -377,7 +385,8 @@ export function ListenChooseMode({
               <div className="min-w-0 flex-1 text-xs">
                 {isPickedCorrect ? (
                   <span className="inline-flex items-center gap-1 font-extrabold text-emerald-700">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Nghe chuẩn xác! +6 XP
+                    <CheckCircle2 className="h-3.5 w-3.5" />{' '}
+                    {lastXpAwarded ? 'Nghe chuẩn xác! +6 XP' : 'Nghe chuẩn xác! • Ôn lại • +0 XP'}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 font-extrabold text-rose-700">

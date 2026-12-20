@@ -137,7 +137,7 @@ const STEP_TONE_CLASSES: Record<
 };
 
 export function TheoryStage({ onBackToRoadmap, onNavigateStage, initialUnit }: TheoryStageProps) {
-  const { savedWords, saveWord, addXp, setMascot, openAiTutorWithPrompt } = useApp();
+  const { savedWords, saveWord, addXp, hasClaimedXp, setMascot, openAiTutorWithPrompt } = useApp();
 
   const [selectedUnit, setSelectedUnit] = useState<number>(() => {
     if (initialUnit && initialUnit >= 1 && initialUnit <= 6) return initialUnit;
@@ -190,14 +190,22 @@ export function TheoryStage({ onBackToRoadmap, onNavigateStage, initialUnit }: T
 
     setReviewedUnits((prev) => (prev.includes(unitNum) ? prev : [...prev, unitNum]));
 
-    if (!rewardedUnits.includes(unitNum)) {
+    const xpKey = `theory:unit:${unitNum}`;
+    if (!rewardedUnits.includes(unitNum) && !hasClaimedXp(xpKey)) {
       setRewardedUnits((prev) => (prev.includes(unitNum) ? prev : [...prev, unitNum]));
-      addXp(15, `Ôn xong lý thuyết Unit ${unitNum}`);
-      setMascot('celebrate', `Tuyệt vời! Bạn đã ôn xong lý thuyết Unit ${unitNum} (+15 XP)!`);
+      const awarded = addXp(15, `Ôn xong lý thuyết Unit ${unitNum}`, xpKey, {
+        silentDuplicate: true,
+      });
+      if (awarded) {
+        setMascot('celebrate', `Tuyệt vời! Bạn đã ôn xong lý thuyết Unit ${unitNum} (+15 XP)!`);
+      } else {
+        setMascot('cheer', `Ôn lại • +0 XP • Đã đánh dấu ôn xong Unit ${unitNum}`);
+      }
     } else {
-      setMascot('cheer', `Đã đánh dấu hoàn thành ôn tập Unit ${unitNum}!`);
+      setRewardedUnits((prev) => (prev.includes(unitNum) ? prev : [...prev, unitNum]));
+      setMascot('cheer', `Ôn lại • +0 XP • Đã đánh dấu ôn xong Unit ${unitNum}`);
     }
-  }, [activeUnit.unit, reviewedUnits, rewardedUnits, addXp, setMascot]);
+  }, [activeUnit.unit, reviewedUnits, rewardedUnits, hasClaimedXp, addXp, setMascot]);
 
   const handlePrintCheatSheet = useCallback(() => {
     if (typeof window !== 'undefined' && typeof window.print === 'function') {
